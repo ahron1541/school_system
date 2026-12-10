@@ -1,0 +1,12 @@
+.guard-result-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px;border-radius:16px;font-size:13px;font-weight:600;line-height:1.4;vertical-align:middle;text-transform:none;white-space:normal}
+.guard-result-badge svg{flex:0 0 16px}
+.guard-result-badge--green{background:#e2f0e8;color:#184d37}
+.guard-result-badge--yellow{background:#fff2b5;color:#654b00}
+.guard-result-badge--orange{background:#ffead5;color:#793700}
+.guard-result-badge--red{background:#fce3e3;color:#8a2020}
+.guard-result-badge--neutral{background:#e9edef;color:#39474b}
+[data-theme=dark] .guard-result-badge--green{background:#193d2f;color:#b8edcc}
+[data-theme=dark] .guard-result-badge--yellow{background:#443b17;color:#ffe891}
+[data-theme=dark] .guard-result-badge--orange{background:#4b301d;color:#ffd0a1}
+[data-theme=dark] .guard-result-badge--red{background:#48252b;color:#ffc3c3}
+[data-theme=dark] .guard-result-badge--neutral{background:#303b40;color:#e0e9ed}

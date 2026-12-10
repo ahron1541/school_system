@@ -1,0 +1,22 @@
+.student-action-menu {position:fixed;inset:auto;margin:0;padding:4px;width:210px;border:1px solid var(--border,#ccd4d0);border-radius:6px;background:var(--surface,#fff);color:inherit;box-shadow:0 4px 16px #0002;}
+.student-action-menu button {display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;background:transparent;color:inherit;text-align:left;}
+.student-action-menu button:hover {background:var(--hover,#eef4f1);}
+.student-archive-controls {display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin:16px 0;}
+.student-archive-controls label {display:grid;gap:6px;min-width:180px;max-width:100%;}
+.student-archive-controls select {min-height:44px;max-width:100%;}
+.student-archive-tabs {display:flex;gap:8px;border-bottom:1px solid var(--border,#dde4e0);}
+.student-archive-tabs button {min-height:44px;border:0;border-bottom:3px solid transparent;background:transparent;color:inherit;padding:10px 16px;}
+.student-archive-tabs button[aria-pressed=true] {border-bottom-color:#236650;font-weight:600;}
+.archive-facts {display:grid;grid-template-columns:minmax(100px,1fr) 2fr;gap:10px;}
+.archive-facts dd {margin:0;overflow-wrap:anywhere;}
+.archive-information {margin-top:20px;border-top:1px solid var(--border,#dde4e0);padding-top:16px;}
+.archive-information ul {padding-left:20px;}
+.archive-information li {margin-bottom:16px;}
+.student-list .table-scroll table.admin-students-table {min-width:1000px;}
+.student-list .table-scroll table.admin-students-table.has-archives {min-width:1200px;}
+.admin-student-list .admin-students-table.has-archives th:nth-child(5) {width:220px;}
+.admin-student-list .admin-students-table.has-archives th:nth-child(6) {width:230px;}
+.admin-student-list .admin-students-table.has-archives th:last-child {width:80px;}
+.student-list nav.student-archive-tabs {flex-direction:row;flex-wrap:wrap;}
+[data-theme=dark] .student-action-menu {background:var(--surface,#202923);color:var(--text,#edf3f0);}
+[data-theme=dark] .student-action-menu button:hover {background:#304139;}

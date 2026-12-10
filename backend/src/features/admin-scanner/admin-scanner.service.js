@@ -15,14 +15,14 @@ function createAdminScannerService(db, now = Date.now) {
     if (item.owner !== owner) throw new ApiError(403, 'CAPTURE_FORBIDDEN', 'This scan belongs to another session.');
     return item;
   }
-  async function start(owner, studentId) {
+  async function start(owner, studentId, purpose = 'enrollment') {
     if (studentId && !(await db.query('SELECT id FROM students WHERE id=$1', [studentId])).rows.length) throw new ApiError(404, 'STUDENT_NOT_FOUND', 'Student not found.');
     if (current()) throw new ApiError(409, 'SCANNER_BUSY', 'Scanner 1 has an active request. Cancel it or wait up to 90 seconds.');
-    capture = { id: randomUUID(), owner, studentId, expiresAt: now() + 90000, state: 'waiting', processing: false };
+    capture = { id: randomUUID(), owner, studentId, purpose, expiresAt: now() + 90000, state: 'waiting', processing: false };
     return view(capture);
   }
   async function authorized(item) {
-    const result = await db.query("SELECT s.token_hash FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active AND NOT u.must_change_password AND u.role IN ('ADMIN','REGISTRAR')", [item.owner]);
+    const result = await db.query("SELECT s.token_hash FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active AND NOT u.must_change_password AND u.role IN ('ADMIN','REGISTRAR') AND ($2 <> 'validation' OR u.role='ADMIN')", [item.owner,item.purpose]);
     if (!result.rows.length) {
       if (capture === item) capture = null;
       throw new ApiError(410, 'CAPTURE_EXPIRED', 'Scan authorization ended.');
@@ -49,7 +49,7 @@ function createAdminScannerService(db, now = Date.now) {
       const match = (await db.query('SELECT id FROM students WHERE rfid_uid=$1', [uid])).rows[0];
       if (current() !== item) throw new ApiError(410, 'CAPTURE_EXPIRED', 'Scan request ended.');
       item.uid = uid;
-      item.state = match && match.id !== item.studentId ? 'conflict' : 'captured';
+      item.state = item.purpose === 'validation' ? 'captured' : match && match.id !== item.studentId ? 'conflict' : 'captured';
       return view(item);
     } finally { item.processing = false; }
   }

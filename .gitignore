@@ -11,7 +11,19 @@ frontend/artifacts/
 *.md
 !README.md
 /docs/
-!capstone_project.md
+
+# Local browser profiles, temporary scripts and generated user-guide artifacts.
+/tmp/
+/output/
+/frontend/dist-reporting-check/
+*.lnk
+
+# One-off presentation data generators are local database tooling, not app code.
+/backend/scripts/seed-presentation-*.cjs
+
+# Root Codex helper package is not part of the school application.
+/package.json
+/package-lock.json
 
 # Local credentials and private runtime records (examples remain shareable).
 **/secrets.h
@@ -66,3 +78,5 @@ artifacts/
 *.code-workspace
 .DS_Store
 Thumbs.db
+!/tests/fixtures/**/*.csv
+!/backend/src/database/proposals/*.sql

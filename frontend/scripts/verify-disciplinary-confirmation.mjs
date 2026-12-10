@@ -1,0 +1,67 @@
+import {chromium,expect} from '@playwright/test';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({channel:'msedge',headless:true});
+const page=await browser.newPage({viewport:{width:1280,height:900}});
+const id='33333333-3333-4333-8333-333333333333';
+const row={id,studentId:'11111111-1111-4111-8111-111111111111',name:'Julia Alcantara',studentNo:'202600093',course:'BS Computer Science',year:'1',section:'A',description:'No ID Card',offenseCode:'NO_ID',status:'ACTIVE',severity:'MINOR',createdAt:'2026-11-22T03:00:00Z',reportedBy:'Demo Guard'};
+const workflow={enabled:true,version:1,status:'ACTIVE',reportedOffenseCode:'NO_ID',reportedDescription:'No ID Card',restrictions:[],events:[],contactState:'REQUIRED',effectiveDeadline:'2026-11-26T09:00:00Z',originalDeadline:'2026-11-26T09:00:00Z',enforcementEnabled:true};
+const posts=[],errors=[];let saved=false;
+page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});
+try{
+ await page.clock.setFixedTime(new Date('2026-11-22T04:00:00Z'));
+ await page.route('**/api/**',async route=>{
+  const request=route.request(),path=new URL(request.url()).pathname;
+  const reply=(data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify({success:true,data})});
+  if(request.method()!=='GET'){
+   if(path.endsWith('/read'))return reply({});
+   assert.equal(path,`/api/violations/${id}/decision`);posts.push(request.postDataJSON());
+   if(posts.length===1)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({success:false,message:'Temporary server error. Try again.'})});
+   await new Promise(resolve=>setTimeout(resolve,300));saved=true;return reply({status:'CLEARED',version:2,judgment:'CLEARED'});
+  }
+  if(path==='/api/auth/me')return reply({csrfToken:'test',user:{id:'44444444-4444-4444-8444-444444444444',fullName:'Discipline Officer',username:'officer',role:'DISCIPLINE',active:true,mustChangePassword:false}});
+  if(path==='/api/violations/types')return reply({types:[{code:'NO_ID',name:'No ID Card',referenceSeverity:'MINOR'}]});
+  if(path===`/api/violations/${id}/workflow`)return reply(workflow);
+  if(path===`/api/violations/${id}`)return reply(row);
+  if(path==='/api/violations/summary')return reply({pending:saved?0:1,cleared:saved?1:0,reported:0,dismissed:0});
+  if(path==='/api/violations')return reply({records:saved?[]:[row],pagination:{page:1,pageSize:20,total:saved?0:1,totalPages:1}});
+  if(path==='/api/students/catalog')return reply({programs:[],majors:{},years:[],sections:[],classifications:[]});
+  return reply({records:[],counts:{total:0,pending:0,counted:0},pagination:{page:1,pageSize:20,total:0,totalPages:1}});
+ });
+ await page.goto('http://127.0.0.1:4000/#violations');
+ await page.getByRole('button',{name:'View violation for Julia Alcantara'}).click();
+ await page.getByRole('radio',{name:'Cleared',exact:true}).check();
+ await page.getByLabel('Student personally visited the office').check();
+ await page.getByLabel('Remarks *',{exact:true}).fill('Requirements verified during the office visit.');
+ await page.getByRole('button',{name:'Save decision',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Save this judgment?',exact:true});
+ await expect(dialog).toBeVisible();await expect(dialog.getByRole('heading',{name:'Save this judgment?',exact:true})).toBeFocused();
+ await expect(dialog).toContainText('Julia Alcantara');await expect(dialog).toContainText('Completed / cleared');
+ assert.equal(posts.length,0);
+ await page.screenshot({path:'artifacts/disciplinary-confirmation-live-desktop.png',animations:'disabled'});
+ await dialog.getByRole('button',{name:'Back to edit',exact:true}).last().click();
+ await expect(page.getByLabel('Remarks *',{exact:true})).toHaveValue('Requirements verified during the office visit.');
+ await page.getByRole('button',{name:'Save decision',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'artifacts/disciplinary-confirmation-live-mobile.png',animations:'disabled'});
+ await dialog.getByRole('button',{name:'Save judgment',exact:true}).click();
+ await expect(dialog.getByRole('alert')).toContainText('Temporary server error');
+ await expect(page.locator('.decision-toast')).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Try again',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'Saving...',exact:true})).toBeDisabled();
+ await expect(page.locator('.decision-toast')).toContainText('Judgment saved successfully');
+ await expect(page.locator('.decision-toast')).toContainText('Completed / cleared');
+ await expect(dialog).toHaveCount(0);
+ assert.equal(posts.length,2);assert.equal(posts[0].requestId,posts[1].requestId);
+ await page.screenshot({path:'artifacts/disciplinary-success-live-mobile.png',animations:'disabled'});
+ await page.setViewportSize({width:1280,height:900});
+ await page.screenshot({path:'artifacts/disciplinary-success-live-desktop.png',animations:'disabled'});
+ const light=await page.locator('.decision-toast').evaluate(el=>getComputedStyle(el).backgroundColor);
+ assert.equal(light,'rgb(255, 255, 255)');
+ await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+ assert.equal(await page.locator('.decision-toast').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(27, 36, 32)');
+ await page.screenshot({path:'artifacts/disciplinary-success-dark.png',animations:'disabled'});
+ await page.locator('.decision-toast').hover();await page.waitForTimeout(10500);await expect(page.locator('.decision-toast')).toBeVisible();
+ await page.getByRole('button',{name:'Dismiss notification'}).click();await expect(page.locator('.decision-toast')).toHaveCount(0);
+ assert.deepEqual(errors,[]);
+ console.log('PASS: actual officer flow, desktop/mobile, confirmation focus, draft preservation, failed save, retry identity, processing lock, confirmed success/status, refresh and paused/dismissible toast. No real records written.');
+}catch(error){console.log(await page.locator('body').innerText());await page.screenshot({path:'artifacts/disciplinary-test-failure.png'});throw error;}finally{await browser.close();}

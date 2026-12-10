@@ -36,10 +36,10 @@ export function TableSkeleton({ columns, rows = 5, label = 'Retrieving records' 
   return <LoadingRegion label={label}><div className="table-scroll"><table><thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{Array.from({ length: rows }, (_, row) => <tr key={row}>{columns.map((column, index) => <td key={column}><Skeleton className={index === 0 ? 'skeleton-name' : 'skeleton-cell'} />{index === 0 && <Skeleton className="skeleton-secondary" />}</td>)}</tr>)}</tbody></table></div></LoadingRegion>;
 }
 
-export function RefreshFeedback({ resource, label = 'records' }) {
+export function RefreshFeedback({ resource, label = 'records', showLabel = false }) {
   const visible = useDelayedBusy(resource.refreshing);
   return <div className="resource-feedback">
-    {resource.error ? <div className="notice notice-error" role="alert"><span>{resource.error}{resource.data !== null && ' Showing previously retrieved records.'}</span><BusyButton busy={resource.refreshing} busyLabel="Retrying..." onClick={() => resource.refresh()} icon={RefreshCw}>Try again</BusyButton></div> : <div className="refresh-line"><span role="status">{visible && <><Spinner />Refreshing {label}...</>}</span><button className="icon-button" title={'Refresh ' + label} aria-label={'Refresh ' + label} disabled={resource.refreshing} onClick={() => resource.refresh()}><RefreshCw size={16} /></button></div>}
+    {resource.error ? <div className="notice notice-error" role="alert"><span>{resource.error}{resource.data !== null && ' Showing previously retrieved records.'}</span><BusyButton busy={resource.refreshing} busyLabel="Retrying..." onClick={() => resource.refresh()} icon={RefreshCw}>Try again</BusyButton></div> : <div className="refresh-line"><span role="status">{visible && <><Spinner />Refreshing {label}...</>}</span><button className={showLabel ? 'button' : 'icon-button'} title={'Refresh ' + label} aria-label={'Refresh ' + label} disabled={resource.loading||resource.refreshing} onClick={() => resource.refresh()}><RefreshCw size={16} />{showLabel&&<span>Refresh</span>}</button></div>}
   </div>;
 }
 

@@ -1,0 +1,39 @@
+/* Shared touch sizing keeps every role on the same interaction scale. */
+@media (max-width: 720px) {
+  .app-shell button,
+  .app-modal button,
+  .app-shell select,
+  .app-modal select {
+    min-height: 44px;
+  }
+  .app-shell .icon-button,
+  .app-modal .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .app-shell input:not([type=checkbox]):not([type=radio]),
+  .app-shell select,
+  .app-shell textarea,
+  .app-modal input:not([type=checkbox]):not([type=radio]),
+  .app-modal select,
+  .app-modal textarea {
+    min-height: 44px;
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .topbar { min-height: 64px; height: auto; padding-block: 8px; }
+  .topbar .breadcrumb { min-width: 0; }
+  .topbar .breadcrumb strong { overflow-wrap: anywhere; }
+  .topbar-actions { flex-shrink: 0; }
+  .page-heading, .section-heading, .table-toolbar { flex-wrap: wrap; gap: 12px; }
+  .heading-actions { width: 100%; justify-content: flex-start; }
+  .record-pager { gap: 12px; }
+  .record-pager nav { gap: 8px; }
+  .record-pager .icon-button { min-width: 44px; min-height: 44px; }
+  .table-scroll { max-width: 100%; }
+  .student-list .student-col-name { width: 260px; }
+  .modal-footer { flex-wrap: wrap; gap: 8px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .modal-footer .button { white-space: normal; }
+  .sidebar { overflow-y: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .page-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}

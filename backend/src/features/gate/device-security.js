@@ -25,7 +25,8 @@ function gateDeviceHttp(config) {
   },limiter];
 }
 function validateGateScan(body) {
-  if(!body || typeof body!=='object' || Array.isArray(body) || Object.keys(body).some(k=>!['uid','deviceId','eventId','occurredAt'].includes(k))) throw new ApiError(422,'INVALID_SCAN','Invalid gate scan.');
+  if(!body || typeof body!=='object' || Array.isArray(body) || Object.keys(body).some(k=>!['uid','deviceId','eventId','occurredAt','scanMode'].includes(k))) throw new ApiError(422,'INVALID_SCAN','Invalid gate scan.');
+  if(Object.hasOwn(body,'scanMode') && body.scanMode!=='ENTRY_ONLY_V1') throw new ApiError(422,'INCOMPATIBLE_SCAN_MODE','Unsupported gate scan mode.');
   const uid=typeof body.uid==='string'?body.uid.replace(/[:-]/g,'').toUpperCase():'';
   if(typeof body.deviceId!=='string'||typeof body.eventId!=='string'||typeof body.uid!=='string'||body.uid.length>29) throw new ApiError(422,'INVALID_SCAN','Invalid scanner identifiers.');
   if(!/^(?:[A-F0-9]{8}|[A-F0-9]{14}|[A-F0-9]{20})$/.test(uid) || !/^[a-zA-Z0-9_-]{1,40}$/.test(body.deviceId||'') || !/^[a-zA-Z0-9_-]{16,80}$/.test(body.eventId||'') || !Object.hasOwn(body,'occurredAt') || (body.occurredAt!==null && (typeof body.occurredAt!=='string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(body.occurredAt) || !Number.isFinite(Date.parse(body.occurredAt))))) throw new ApiError(422,'INVALID_SCAN','Provide a valid UID, device, event ID and device time.');

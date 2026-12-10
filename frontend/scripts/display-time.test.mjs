@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {displayClock} from '../src/shared/lib/displayTime.js';
+assert.equal(displayClock('00:00'),'12:00 AM');
+assert.equal(displayClock('12:00'),'12:00 PM');
+assert.equal(displayClock('17:09:03'),'5:09:03 PM');
+assert.equal(displayClock('09:30'),'9:30 AM');
+assert.equal(displayClock('9:30 AM'),'9:30 AM');
+assert.equal(displayClock(null),'Not recorded');
+assert.equal(displayClock('24:00'),'24:00');
+console.log('PASS: 12-hour display, noon, midnight, seconds and existing formatted values.');

@@ -51,7 +51,7 @@ try {
   await page.screenshot({path:'artifacts/admin-dark-collapsed.png',fullPage:true});
   await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
   await page.getByRole('button',{name:'Switch to light mode'}).click();
-  await page.getByRole('navigation').getByRole('link',{name:'Students',exact:true}).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Student List|Student Records)$/,exact:true}).click();
   await page.getByRole('button',{name:'Register student',exact:true}).click();
   const dialog=page.getByRole('dialog');
   await dialog.getByLabel('Student number *',{exact:true}).fill(testNo);
@@ -64,7 +64,7 @@ try {
   await page.locator('.person-button').filter({hasText:'Browser Verification Record'}).waitFor();
   testId=(await db.query('SELECT id FROM students WHERE student_no=$1',[testNo])).rows[0].id;
   await page.reload();
-  await page.getByRole('navigation').getByRole('link',{name:'Students',exact:true}).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Student List|Student Records)$/,exact:true}).click();
   await page.locator('.person-button').filter({hasText:'Browser Verification Record'}).waitFor();
   await page.locator('.person-button').filter({hasText:'Browser Verification Record'}).click();
   await page.getByRole('button',{name:'Edit student',exact:true}).click();

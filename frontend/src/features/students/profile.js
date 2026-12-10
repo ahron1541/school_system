@@ -3,9 +3,14 @@ export const personalFields = [
   ['lastName', 'Last name', 60], ['suffix', 'Suffix', 15], ['maidenName', 'Maiden name', 120],
   ['dateOfBirth', 'Date of birth', 10, 'date'], ['placeOfBirth', 'Place of birth', 200],
   ['religion', 'Religion', 100], ['civilStatus', 'Civil status', 40],
-  ['gender', 'Gender', 60], ['citizenship', 'Citizenship', 100],
+  ['gender', 'Sex', 60], ['citizenship', 'Citizenship', 100],
 ];
 export const contactFields = [['homeAddress', 'Home address', 500, 'textarea'], ['contactNumber', 'Contact number', 40, 'tel'], ['email', 'Email address', 254, 'email']];
+// Keep the existing API key; never infer or discard a legacy profile value.
+export const sexOptions = ['Male', 'Female'];
+export function sexSelection(value = '') {
+  return sexOptions.find(option => option.toLowerCase() === value.trim().toLowerCase()) ?? value;
+}
 export const levels = [['elementary', 'Elementary'], ['juniorHigh', 'Junior high school'], ['seniorHigh', 'Senior high school'], ['college', 'College']];
 export const relatives = [['father', 'Father'], ['mother', 'Mother'], ['guardian', 'Guardian']];
 export const familyFields = [['name', 'Name', 120], ['occupation', 'Occupation', 120], ['contactNumber', 'Contact number', 40, 'tel']];

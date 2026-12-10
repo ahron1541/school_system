@@ -7,11 +7,30 @@ const {Client}=require('pg');
 const bcrypt=require('bcryptjs');
 const {createDatabase}=require('../../database/client');
 const {createApp}=require('../../app/app');
-const {validateReport,listFilters}=require('./violations.validation');
+const {validateReport,listFilters,manilaDate,validateNewValidity}=require('./violations.validation');
+const {periodRange}=require('./disciplinary-reports');
+const nextOfficeDate=()=>{const date=new Date(manilaDate()+'T00:00:00Z');do{date.setUTCDate(date.getUTCDate()+1);}while(date.getUTCDay()<1||date.getUTCDay()>4);return date.toISOString().slice(0,10);};
+test('reporting calendar weeks and leap months',()=>{
+  assert.deepEqual(periodRange('week','2026-11-01'),{from:'2026-10-26',to:'2026-11-01',exclusiveEnd:'2026-11-02'});
+  assert.deepEqual(periodRange('month','2028-02-29'),{from:'2028-02-01',to:'2028-02-29',exclusiveEnd:'2028-03-01'});
+  assert.equal(periodRange('week','2026-01-01').from,'2025-12-29');
+  assert.throws(()=>periodRange('week','2026-02-30'),{status:422});
+});
+
+test('Manila validity boundaries apply only to new periods',()=>{
+  const before=new Date('2026-10-28T15:59:59Z'),after=new Date('2026-10-28T16:00:00Z');
+  assert.equal(manilaDate(before),'2026-10-28');assert.equal(manilaDate(after),'2026-10-29');
+  validateNewValidity({validFrom:'2026-10-01',validUntil:'2026-10-28'},before);
+  assert.throws(()=>validateNewValidity({validFrom:'2026-10-01',validUntil:'2026-10-28'},after),{status:422});
+  assert.throws(()=>validateNewValidity({validFrom:'2026-11-01',validUntil:'2026-10-30'},after),{status:422});
+  validateNewValidity({validFrom:null,validUntil:null},after);
+});
 
 test('offense validation bounds filters, dates and conditional fields',()=>{
   const base={studentId:randomUUID(),offenseCode:'OTHER',customOffense:"José O'Connor <script>alert(1)</script>"};
   assert.equal(validateReport(base).customOffense,base.customOffense);
+  for(const severity of ['MINOR','MAJOR'])assert.equal(validateReport({...base,preliminarySeverity:severity}).preliminarySeverity,severity);
+  for(const input of [{...base,preliminarySeverity:'INVALID'},{...base,offenseCode:'NO_ID',preliminarySeverity:'MAJOR'}])assert.throws(()=>validateReport(input),{status:422});
   assert.equal(validateReport({...base,offenseCode:'NO_ID',reportedBy:randomUUID(),status:'CLEARED'}).customOffense,null);
   for(const input of [{...base,customOffense:''},{...base,offenseDate:'2026-02-30'},{...base,validFrom:'2026-10-20',validUntil:'2026-10-19'},{...base,validFrom:'2026-10-19'},{...base,remarks:'x'.repeat(2001)}])assert.throws(()=>validateReport(input),{status:422});
   for(const input of [{page:'0'},{page:'100001'},{pageSize:'99999999'},{sort:'name; DROP TABLE students'},{status:['ACTIVE']},{search:'x'.repeat(121)},{to:'2026-02-30'}])assert.throws(()=>listFilters(input),{status:422});
@@ -30,6 +49,18 @@ test('offenses: real database, role boundaries, pagination, injection, retries a
   const origins=[];server=createApp({appOrigins:origins,deviceKey:randomBytes(32).toString('hex'),deviceId:'gate-01'},{db}).listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));const base='http://127.0.0.1:'+server.address().port;origins.push(base);
   async function request(route,method='GET',body,session,extra={}){const res=await fetch(base+'/api'+route,{method,headers:{Origin:base,...(body!==undefined?{'Content-Type':'application/json'}:{}),...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...extra},body:body===undefined?undefined:JSON.stringify(body)});return {status:res.status,headers:res.headers,body:await res.json()};}
   const sessions={};for(const role of Object.keys(actors)){const result=await request('/auth/login','POST',{username:role.toLowerCase(),password});sessions[role]={cookie:result.headers.get('set-cookie').split(';')[0],csrf:result.body.data.csrfToken};}
+  assert.equal((await request('/guard-directory')).status,401);
+  assert.equal((await request('/guard-directory','GET',undefined,sessions.REGISTRAR)).status,403);
+  assert.equal((await request('/guard-directory','GET',undefined,sessions.DISCIPLINE)).status,403);
+  assert.equal((await request('/guard-directory','POST',{fullName:'Demo Guard'},sessions.GUARD)).status,403);
+  assert.equal((await request('/guard-directory','POST',{fullName:'Demo Guard'},sessions.ADMIN,{'X-CSRF-Token':''})).status,403);
+  assert.equal((await request('/guard-directory','POST',{fullName:' '},sessions.ADMIN)).status,422);
+  const guardResult=await request('/guard-directory','POST',{fullName:'Demo Guard'},sessions.ADMIN);
+  assert.equal(guardResult.status,201);const reportingGuard=guardResult.body.data;
+  assert.equal((await request('/guard-directory','POST',{fullName:'  demo   guard '},sessions.ADMIN)).status,409);
+  assert.equal((await request('/guard-directory','PATCH',{},sessions.ADMIN)).status,404);
+  assert.equal((await request('/guard-directory/'+reportingGuard.id,'PATCH',{fullName:'Demo Guard',active:true,version:99},sessions.ADMIN)).status,409);
+  assert.equal((await request('/guard-directory','GET',undefined,sessions.GUARD)).body.data[0].id,reportingGuard.id);
   assert.equal((await request('/violations')).status,401);
   assert.equal((await request('/violations/recent-students')).status,401);
   assert.equal((await request('/violations/recent-students','GET',undefined,sessions.REGISTRAR)).status,403);
@@ -46,20 +77,43 @@ test('offenses: real database, role boundaries, pagination, injection, retries a
   const recent=(await request('/violations/recent-students','GET',undefined,sessions.GUARD)).body.data;
   assert.equal(recent.length,8);assert.equal(new Set(recent.map(item=>item.id)).size,8);assert.equal(recent[0].id,recentIds[5]);assert.equal(recent[0].studentNo,'RECENT-5');
   assert.ok(!recent.some(item=>item.id===student));assert.ok(!JSON.stringify(recent).includes('ABCDEF01'));
-  assert.deepEqual(Object.keys(recent[0]).sort(),['course','id','name','photo','scannedAt','section','studentNo','year']);
+  assert.deepEqual(Object.keys(recent[0]).sort(),['course','id','name','nameParts','photo','scannedAt','section','studentNo','year']);
   await db.query('DELETE FROM scan_events');await db.query('DELETE FROM students WHERE id=ANY($1::uuid[])',[recentIds]);
   for(const route of ['/violations','/violations/types','/violations/students?search=test'])assert.equal((await request(route,'GET',undefined,sessions.REGISTRAR)).status,403);
   assert.equal((await request('/users','GET',undefined,sessions.GUARD)).status,403);
   const types=(await request('/violations/types','GET',undefined,sessions.GUARD)).body.data.types;assert.equal(types.length,22);assert.equal(new Set(types.map(type=>type.name.toLowerCase())).size,22);
-  const body={studentId:student,offenseCode:'OTHER',customOffense:"<script>alert(1)</script> O'Connor",remarks:"'; DROP TABLE students; --",validFrom:'2026-10-18',validUntil:'2026-10-19',offenseDate:'2026-10-18',requestId:randomUUID(),reportedBy:actors.ADMIN,status:'CLEARED'};
+  const body={studentId:student,reportingGuardId:reportingGuard.id,reportingGuardName:'Spoofed name',preliminarySeverity:'MAJOR',offenseCode:'OTHER',customOffense:"<script>alert(1)</script> O'Connor",remarks:"'; DROP TABLE students; --",validFrom:manilaDate(),validUntil:manilaDate(),offenseDate:manilaDate(),officeVisitDeadline:nextOfficeDate(),requestId:randomUUID(),reportedBy:actors.ADMIN,status:'CLEARED'};
+  assert.equal((await request('/violations','POST',{...body,reportingGuardId:''},sessions.GUARD)).status,422);
+  assert.equal((await request('/violations','POST',{...body,reportingGuardId:randomUUID()},sessions.GUARD)).status,422);
+  assert.equal((await request('/violations','POST',body,sessions.ADMIN)).status,422);
+  assert.equal((await request('/violations','POST',{...body,validFrom:'2000-01-01',validUntil:'2000-01-02'},sessions.GUARD)).status,422);
   assert.equal((await request('/violations','POST',body,sessions.GUARD,{Origin:'https://untrusted.example'})).status,403);
   assert.equal((await request('/violations','POST',body,sessions.GUARD,{'X-CSRF-Token':''})).status,403);
   assert.equal((await request('/violations','POST',{...body,offenseCode:'NONEXISTENT'},sessions.GUARD)).status,422);
+  for(const role of ['GUARD','DISCIPLINE']){
+    for(const offenseDate of ['2000-01-01','2099-01-01']){
+      const invalid=await request('/violations','POST',{...body,requestId:randomUUID(),offenseDate,reportingGuardId:role==='GUARD'?reportingGuard.id:undefined},sessions[role]);
+      assert.equal(invalid.status,422);assert.equal(invalid.body.error.code,'INVALID_INCIDENT_DATE');
+    }
+  }
   const created=await request('/violations','POST',body,sessions.GUARD);assert.equal(created.status,201);const id=created.body.data.id;
   assert.equal((await request('/violations','POST',body,sessions.GUARD)).status,200);
   assert.equal((await request('/violations','POST',{...body,remarks:'Changed'},sessions.GUARD)).status,409);
   const record=(await request('/violations/'+id,'GET',undefined,sessions.DISCIPLINE)).body.data;
-  assert.equal(record.status,'ACTIVE');assert.equal(record.reportedBy,'GUARD');assert.equal(record.description,body.customOffense);assert.equal(record.remarks,body.remarks);
+  assert.equal(record.status,'ACTIVE');assert.equal(record.reportedBy,'Demo Guard');assert.equal(record.reportingAccount,'GUARD');assert.equal(record.description,body.customOffense);assert.equal(record.remarks,body.remarks);
+  assert.equal(record.preliminarySeverity,'MAJOR');assert.equal(record.severity,null);
+  assert.equal((await request('/violations','POST',{...body,preliminarySeverity:'MINOR'},sessions.GUARD)).status,409);
+  const updatedGuard=await request('/guard-directory/'+reportingGuard.id,'PATCH',{fullName:'Renamed Guard',active:false,version:reportingGuard.version},sessions.ADMIN);
+  assert.equal(updatedGuard.status,200);
+  assert.deepEqual((await request('/guard-directory','GET',undefined,sessions.GUARD)).body.data,[]);
+  assert.equal((await request('/guard-directory','GET',undefined,sessions.ADMIN)).body.data[0].active,false);
+  assert.equal((await request('/violations','POST',body,sessions.GUARD)).status,200,'Retry remains valid after guard deactivation');
+  assert.equal((await request('/violations','POST',{...body,requestId:randomUUID()},sessions.GUARD)).status,422);
+  assert.equal((await request('/violations/'+id,'GET',undefined,sessions.DISCIPLINE)).body.data.reportedBy,'Demo Guard');
+  assert.equal((await request('/violations/'+id+'/history','GET',undefined,sessions.DISCIPLINE)).body.data.records[0].author,'Demo Guard');
+  assert.equal((await db.query('SELECT reported_by FROM violations WHERE id=$1',[id])).rows[0].reported_by,actors.GUARD);
+  const reactivated=await request('/guard-directory/'+reportingGuard.id,'PATCH',{fullName:'Renamed Guard',active:true,version:updatedGuard.body.data.version},sessions.ADMIN);
+  assert.equal(reactivated.status,200);
   assert.equal((await request('/violations/summary','GET',undefined,sessions.REGISTRAR)).status,403);
   const summary=async(role='DISCIPLINE')=>(await request('/violations/summary','GET',undefined,sessions[role])).body.data;
   assert.equal((await summary()).pending,1);assert.equal((await summary()).unread,1);
@@ -84,6 +138,11 @@ test('offenses: real database, role boundaries, pagination, injection, retries a
   const first=await request('/violations?pageSize=10','GET',undefined,sessions.DISCIPLINE),second=await request('/violations?pageSize=10&page=2','GET',undefined,sessions.DISCIPLINE);
   assert.equal(first.body.data.pagination.total,25);assert.equal(first.body.data.records.length,10);assert.ok(!second.body.data.records.some(row=>first.body.data.records.some(other=>row.id===other.id)));
   assert.equal(first.headers.get('cache-control'),'no-store');
+  await db.query("UPDATE students SET major='English',section='B',classification='Irregular' WHERE id=$1",[student]);
+  const academic=(await request('/violations?course=IT&major=English&year=1&section=B&classification=Irregular&pageSize=10','GET',undefined,sessions.GUARD)).body.data;
+  assert.equal(academic.pagination.total,25);assert.equal(academic.records.length,10);assert.equal(academic.records[0].major,'English');
+  assert.equal((await request('/violations?section=A','GET',undefined,sessions.DISCIPLINE)).body.data.pagination.total,0);
+  assert.equal((await request('/violations?course='+encodeURIComponent("' OR 1=1 --"),'GET',undefined,sessions.GUARD)).body.data.pagination.total,0);
   assert.equal((await request('/violations?offense=OTHER','GET',undefined,sessions.DISCIPLINE)).body.data.pagination.total,1);
   assert.equal((await request('/violations?search='+encodeURIComponent("' OR 1=1 --"),'GET',undefined,sessions.DISCIPLINE)).body.data.pagination.total,0);
   assert.equal((await request('/violations/students?search='+encodeURIComponent("O'Connor"),'GET',undefined,sessions.GUARD)).body.data[0].id,student);
@@ -94,6 +153,20 @@ test('offenses: real database, role boundaries, pagination, injection, retries a
   assert.equal((await request('/violations/'+id+'/clear','PATCH',{},sessions.DISCIPLINE)).status,409);
   assert.equal((await db.query("SELECT count(*)::int n FROM audit_logs WHERE target_id=$1 AND action IN ('VIOLATION_REPORTED','VIOLATION_CLEARED')",[id])).rows[0].n,2);
   const deletion=await db.query('SELECT count(*)::int n FROM students');assert.equal(deletion.rows[0].n,1);
+  for(const role of ['GUARD','REGISTRAR'])assert.equal((await request('/violations/reports?period=month&anchor=2025-02-01','GET',undefined,sessions[role])).status,403);
+  assert.equal((await request('/violations/reports?period=month&anchor=2025-02-01','GET',undefined,sessions.ADMIN)).status,200);
+  const reportIds=[randomUUID(),randomUUID(),randomUUID(),randomUUID()];
+  for(let i=0;i<reportIds.length;i++)await db.query('INSERT INTO violations(id,student_id,reported_by,description,created_at) VALUES($1,$2,$3,$4,$5)',[reportIds[i],student,actors.GUARD,'Report fixture '+i,i===3?'2025-01-01T00:00:00+08:00':i===0?'2025-02-01T00:00:00+08:00':i===1?'2025-02-28T23:59:59+08:00':'2025-02-15T12:00:00+08:00']);
+  await db.query("UPDATE violations SET status='DISMISSED',dismissed_by=$2,dismissed_at='2025-02-20T00:00:00+08:00',dismissal_reason='Incorrect report' WHERE id=$1",[reportIds[2],actors.DISCIPLINE]);
+  await db.query("UPDATE violations SET status='CLEARED',cleared_by=$2,cleared_at='2025-02-15T00:00:00+08:00' WHERE id=$1",[reportIds[3],actors.DISCIPLINE]);
+  const report=(await request('/violations/reports?period=month&anchor=2025-02-12','GET',undefined,sessions.DISCIPLINE)).body.data;
+  assert.deepEqual(report.metrics,{recorded:3,cleared:0,reported:0,dismissed:1,pending:2,counted:2});assert.equal(report.records.length,3);
+  assert.ok(report.records.every(r=>r.recordedInPeriod));assert.ok(!report.records.some(r=>r.id===reportIds[3]));assert.ok(!JSON.stringify(report).includes('uid'));
+  assert.equal(report.rankings.course.reduce((n,g)=>n+g.count,0),2);
+  assert.equal((await request('/violations/reports?period=month&anchor=2025-02-12&section=F','GET',undefined,sessions.DISCIPLINE)).body.data.records.length,0);
+  assert.equal((await request('/violations/reports?period=week&anchor=2025-02-12&status=ACTIVE','GET',undefined,sessions.DISCIPLINE)).status,200);
+  assert.equal((await request('/violations/reports?period=week&anchor=9998-02-12','GET',undefined,sessions.DISCIPLINE)).status,422);
+  await db.query('DELETE FROM violations WHERE id=ANY($1::uuid[])',[reportIds]);
   await request('/auth/logout','POST',{},sessions.GUARD);assert.equal((await request('/violations','GET',undefined,sessions.GUARD)).status,401);
   for(let i=0;i<31;i++)var limited=await request('/auth/login','POST',{username:'missing.user',password:'wrong'});
   assert.equal(limited.status,429);

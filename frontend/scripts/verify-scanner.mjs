@@ -41,7 +41,7 @@ try {
   await page.getByLabel('Username', { exact: true }).fill('scanner.test');
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Students', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Student List|Student Records)$/, exact: true }).click();
   await expect(page.getByText('No students found.', { exact:true })).toBeVisible();
   await page.getByRole('button', { name: 'Add student', exact: true }).click();
   await page.getByRole('button', { name:'Students', exact:true }).click();
@@ -179,9 +179,9 @@ try {
   await expect(page.getByRole('dialog')).toHaveCount(0);
   assert.equal((await db.query('SELECT rfid_uid FROM students')).rows[0].rfid_uid, 'ABCDEF01');
   await page.setViewportSize({ width:1440, height:900 });
-  await page.getByLabel('Search students', { exact: true }).fill('enrollment@example.test');
+  await page.getByLabel('Search student records', { exact: true }).fill('enrollment@example.test');
   await expect(page.getByRole('button', { name: 'View Enrollment Verification' })).toBeVisible();
-  await page.getByLabel('Search students', { exact: true }).fill('no-match');
+  await page.getByLabel('Search student records', { exact: true }).fill('no-match');
   await expect(page.getByText('No students match your search.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   for (const [width,height] of [[1440,900],[390,844]]) {
@@ -238,11 +238,11 @@ try {
   for (let i = 0; i < 28; i++) await db.query('INSERT INTO students(id,student_no,full_name,course,year_level) VALUES($1,$2,$3,$4,$5)', [randomUUID(), `PAGE-${i}`, `Pagination ${String(i).padStart(2, '0')}`, 'IT', '1']);
   await page.getByRole('button', { name:'Refresh students', exact:true }).click();
   await expect(page.locator('.student-list tbody tr')).toHaveCount(25);
-  await page.getByRole('button', { name:'Next page', exact:true }).click();
+  await page.getByRole('navigation',{name:'Table pagination top'}).getByRole('button',{name:'Next page',exact:true}).click();
   await expect(page.locator('.student-list tbody tr')).toHaveCount(5);
-  await page.getByLabel('Search students', { exact:true }).fill('SCANNER-UI');
+  await page.getByLabel('Search student records', { exact:true }).fill('SCANNER-UI');
   await expect(page.locator('.student-list tbody tr')).toHaveCount(1);
-  await expect(page.getByRole('button', { name:'Previous page', exact:true })).toBeDisabled();
+  await expect(page.getByRole('navigation',{name:'Table pagination top'}).getByRole('button',{name:'Previous page',exact:true})).toBeDisabled();
   assert.equal((await db.query('SELECT count(*)::int AS n FROM entry_logs')).rows[0].n, 0);
   assert.deepEqual(errors, []);
   console.log('PASS: real API/DB profiles, education/family, photos and partial-save recovery, validation, draft restoration, search/empty/error states, capture/replacement/conflicts, and responsive screenshots. Physical scanner not exercised.');

@@ -1,10 +1,16 @@
+import AnimatedDetails from '../../shared/components/AnimatedDetails';
 import {useState} from 'react';
-import {Check} from 'lucide-react';
-import {api} from '../../shared/lib/api';
-import {BusyButton} from '../../shared/components/Loading';
-export default function PresenceCorrection({students=[],exceptions=[]}) {
-  const [selected,setSelected]=useState(''),[record,setRecord]=useState(null),[status,setStatus]=useState('OUTSIDE'),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
-  async function inspect(id){setSelected(id);setRecord(null);setError('');setMessage('');if(!id)return;setBusy(true);try{setRecord(await api('/gate/presence/'+id));}catch(e){setError(e.message);}finally{setBusy(false);}}
-  async function correct(){if(busy||!record)return;setBusy(true);setError('');try{await api('/gate/presence/'+selected+'/correction',{method:'POST',body:{status,reason,version:record.version}});setRecord(null);setSelected('');setReason('');setMessage('Presence corrected. Original gate history was kept.');}catch(e){setError(e.message);}finally{setBusy(false);}}
-  return <section className="section-block"><h2>Presence checks</h2>{exceptions.length?<ul>{exceptions.map(item=><li key={item.id}><button className="button" disabled={busy} onClick={()=>inspect(item.id)}>{item.name}</button> {item.reason?.replaceAll('_',' ')}</li>)}</ul>:<p className="muted">No uncertain presence records.</p>}<div className="modal-grid"><label>Student<select aria-label="Student" value={selected} disabled={busy} onChange={e=>inspect(e.target.value)}><option value="">Select student to check</option>{students.map(s=><option key={s.id} value={s.id}>{s.name} / {s.studentNo}</option>)}</select></label></div>{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}{record&&<><p>{record.name}: <strong>{record.status}</strong> {record.reason?.replaceAll('_',' ')}</p><div className="modal-grid"><label>Confirmed presence<select aria-label="Confirmed presence" value={status} disabled={busy} onChange={e=>setStatus(e.target.value)}><option value="OUTSIDE">Outside</option><option value="INSIDE">Inside</option></select></label><label>Reason<input value={reason} minLength={5} maxLength={500} disabled={busy} onChange={e=>setReason(e.target.value)}/></label></div><BusyButton type="button" icon={Check} busy={busy} busyLabel="Saving correction..." disabled={reason.trim().length<5} onClick={correct}>Confirm correction</BusyButton><details><summary>Recent presence changes</summary>{record.history.map((item,index)=><p key={index}>{item.previous_status} to {item.new_status}: {item.reason} / {new Date(item.created_at).toLocaleString('en-PH')}</p>)}</details></>}</section>;
+import {useRecords} from '../../shared/hooks/useRecords';
+
+// Read-only replacement for the retired live correction surface.
+export default function PresenceCorrection({studentId}) {
+  const [open,setOpen]=useState(false);
+  const record=useRecords('/gate/presence/'+studentId,open,0);
+  return <AnimatedDetails onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>Historical presence records</summary>
+    {record.error?<p role="alert">{record.error}</p>:record.loading?<p role="status">Loading history...</p>:<>
+      <p>Legacy status: <strong>{record.data?.status||'Not recorded'}</strong>. This does not indicate current campus presence.</p>
+      {record.data?.history.map((item,index)=><p key={index}>{item.previous_status} to {item.new_status}: {item.reason} / {new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(item.created_at))}</p>)}
+    </>}
+  </AnimatedDetails>;
 }

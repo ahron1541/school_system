@@ -43,7 +43,7 @@ try {
   await dialog.getByLabel('Your administrator password', { exact: true }).fill(password);
   await dialog.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(prefix+'_guard');
+  await page.getByRole('combobox',{name:'Search staff accounts' }).fill(prefix+'_guard');
   await expect(page.locator('.accounts-table tbody tr')).toHaveCount(1);
   const stored = (await db.query('SELECT * FROM users WHERE username=$1', [prefix+'_guard'])).rows[0];
   assert.ok(stored.must_change_password && await bcrypt.compare(temporary, stored.password_hash));
@@ -80,7 +80,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
   await page.getByRole('navigation').getByRole('link', { name: 'Account management', exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(prefix+'_guard');
+  await page.getByRole('combobox',{name:'Search staff accounts' }).fill(prefix+'_guard');
   const revoke = page.getByRole('button', { name: 'Revoke sessions for '+prefix+'_guard', exact: true });
   await expect(revoke).toBeEnabled(); await revoke.click();
   dialog = page.getByRole('dialog');
@@ -96,11 +96,11 @@ try {
   await page.screenshot({ path: 'artifacts/accounts-dark.png', fullPage: true });
   for (let i = 0; i < 26; i++) await db.query('INSERT INTO users(id,username,full_name,role,password_hash) VALUES($1,$2,$3,$4,$5)', [randomUUID(), prefix+'_page_'+i, 'Pagination Verification '+i, 'GUARD', hash]);
   await page.route('**/api/users?*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 700)); await route.continue(); });
-  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(prefix+'_page_');
+  await page.getByRole('combobox',{name:'Search staff accounts' }).fill(prefix+'_page_');
   await expect(page.getByRole('status', { name: 'Retrieving accounts' })).toBeVisible();
   await expect(page.locator('.accounts-table tbody tr')).toHaveCount(25);
   await page.unroute('**/api/users?*');
-  await page.getByRole('button', { name: 'Next account page', exact: true }).click();
+  await page.getByRole('navigation',{name:'Table pagination top'}).getByRole('button',{name:'Next page',exact:true}).click();
   await expect(page.locator('.accounts-table tbody tr')).toHaveCount(1);
   await expect(page.getByText('Page 2 of 2', { exact: true })).toBeVisible();
   await page.route('**/api/users?*', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, message: 'Database is unavailable. Please try again.', error: { code: 'DATABASE_UNAVAILABLE' } }) }));

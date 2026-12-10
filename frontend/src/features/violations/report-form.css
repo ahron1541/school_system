@@ -1,0 +1,45 @@
+.student-dialog.app-modal.offense-modal.report-compose{width:min(680px,calc(100% - 24px));border-radius:14px}
+.offense-modal.report-compose .modal-header{padding:16px 20px}
+.offense-modal.report-compose .modal-header h2{font-size:20px}
+.offense-modal.report-compose .modal-body{padding:16px 20px;scrollbar-gutter:auto}
+.offense-modal.report-compose .offense-form{display:flex;flex-direction:column;gap:14px}
+.offense-modal.report-compose .offense-details-section{border:0!important;padding:0!important;margin:0!important}
+.offense-modal.report-compose .offense-student{padding:9px 10px;border:1px solid var(--border);border-radius:8px;align-items:center;flex-wrap:nowrap;gap:12px}
+.offense-modal.report-compose .offense-student .photo-frame{width:44px;height:44px;border-radius:50%}
+.offense-modal.report-compose .offense-student>div{min-width:0;flex:1}
+.offense-modal.report-compose .offense-student p{margin:2px 0 0;font-size:12px;line-height:1.4}
+.offense-modal.report-compose .report-student-number{font-size:13px;color:var(--muted)}
+.offense-modal.report-compose .offense-student strong{display:inline;font-size:14px}
+.offense-modal.report-compose .report-history-button{border-color:transparent;color:var(--accent);background:transparent;padding-inline:8px}
+.offense-modal.report-compose .modal-grid{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:14px 12px}
+.offense-modal.report-compose .modal-grid>label,.offense-modal.report-compose .report-validity-fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;min-width:0}
+.offense-modal.report-compose .modal-grid input:not([type=checkbox]),.offense-modal.report-compose .modal-grid select{min-height:44px;height:44px;font-size:14px;font-weight:400;border-radius:8px}
+.offense-modal.report-compose .offense-form textarea{min-height:56px;border-radius:8px;font-size:14px;font-weight:400}
+.offense-modal.report-compose .case-background{margin:0;border:0;padding:0;font-size:13px}
+.offense-modal.report-compose .case-background summary{color:var(--accent);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.offense-modal.report-compose .case-background p{font-size:12px}
+.offense-modal.report-compose .report-common,.offense-modal.report-compose .report-durations{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted)}
+.offense-modal.report-compose .report-common:has(>span:only-child){display:none}
+.offense-modal.report-compose .report-common .button,.offense-modal.report-compose .report-durations .button{min-height:44px;padding:6px 13px;border-radius:24px;font-size:13px}
+.offense-modal.report-compose button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.offense-modal.report-compose .report-validity{border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.offense-modal.report-compose .report-validity-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;min-height:64px;cursor:pointer}
+.offense-modal.report-compose .report-validity-toggle strong{display:block;font-size:14px}
+.offense-modal.report-compose .report-validity-toggle small{display:block;font-size:12px;color:var(--muted);margin-top:3px;font-weight:400}
+.offense-modal.report-compose .report-validity-toggle input{appearance:none;flex:none;width:48px;height:28px;border-radius:18px;background:#77847e;border:0;position:relative;cursor:pointer;margin:8px 0}
+.offense-modal.report-compose .report-validity-toggle input:before{content:'';position:absolute;inset:3px auto 3px 3px;width:22px;border-radius:50%;background:#fff;transition:transform 150ms ease-out}
+.offense-modal.report-compose .report-validity-toggle input:checked{background:var(--accent)}
+.offense-modal.report-compose .report-validity-toggle input:checked:before{transform:translateX(20px)}
+.offense-modal.report-compose .report-validity-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px 14px;background:var(--soft)}
+.offense-modal.report-compose .report-validity-fields p{margin:0;color:var(--muted);font-size:12px}
+.offense-modal.report-compose .report-validity-summary{display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5}
+.offense-modal.report-compose .report-validity-summary strong{font-size:12px;color:var(--muted)}
+.offense-modal.report-compose .modal-footer{padding:12px 20px;background:var(--soft);gap:8px}
+.offense-modal.report-compose .report-footer-note{margin-right:auto;color:var(--muted);font-size:12px;max-width:50%;overflow-wrap:anywhere}
+.offense-modal.report-compose .report-footer-note strong{color:var(--text)}
+.offense-modal.report-compose .button{min-height:44px}
+@media(max-width:520px){.offense-modal.report-compose .modal-body{padding:14px}.offense-modal.report-compose .modal-grid{grid-template-columns:1fr}.offense-modal.report-compose .report-validity-fields{grid-template-columns:1fr}.offense-modal.report-compose .modal-footer{flex-wrap:wrap;padding:12px 14px}.offense-modal.report-compose .report-footer-note{flex-basis:100%;max-width:100%;margin-bottom:6px}.offense-modal.report-compose .offense-student{flex-wrap:wrap}.offense-modal.report-compose .offense-student>div{min-width:150px}}
+@media(prefers-reduced-motion:reduce){.offense-modal.report-compose .report-validity-toggle input:before{transition:none}}
+.offense-reference{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:13px;margin:6px 0}
+.offense-reference small{display:block;flex-basis:100%;font-size:12px;color:var(--text-muted,var(--text))}
+#reporting-guard { display: block; width: 100%; min-height: 44px; margin-top: 6px; font: inherit; }

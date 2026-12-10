@@ -1,0 +1,43 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {Client}=require('pg');
+const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+const {randomUUID,createHash}=require('node:crypto');
+const {execFile}=require('node:child_process'),{promisify}=require('node:util');
+const {createLocalBackups}=require('./local-backups');
+const exec=promisify(execFile);
+
+test('SQL download restores isolated records and photos, checksum and cleanup',{skip:!process.env.DATABASE_URL},async t=>{
+ const connection=process.env.TEST_DATABASE_ADMIN_URL||process.env.DATABASE_URL;
+ const admin=new Client({connectionString:connection});await admin.connect();
+ const suffix=randomUUID().replaceAll('-',''),source='test_backup_'+suffix,target='test_restore_'+suffix;
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'school-restore-test-'));
+ let db,restored,result;
+ t.after(async()=>{
+  await db?.end();await restored?.end();
+  for(const name of [source,target])await admin.query('DROP DATABASE IF EXISTS '+name+' WITH (FORCE)');
+  await admin.end();
+  assert.equal(path.dirname(path.resolve(directory)),path.resolve(os.tmpdir()));await fs.rm(directory,{recursive:true,force:true});
+ });
+ for(const name of [source,target])await admin.query('CREATE DATABASE '+name);
+ const url=new URL(connection);url.searchParams.delete('options');url.pathname='/'+source;
+ db=new Client({connectionString:url.toString()});await db.connect();
+ await db.query('CREATE TABLE students(id integer PRIMARY KEY,name text); CREATE TABLE student_photos(student_id integer REFERENCES students(id),image bytea);');
+ const photo=Buffer.from('fictional-photo-bytes-0123456789');
+ await db.query("INSERT INTO students VALUES(1,'Fictional restore fixture')");
+ await db.query('INSERT INTO student_photos VALUES(1,$1)',[photo]);
+ result=await createLocalBackups({databaseUrl:url.toString(),directory}).run({download:true});
+ const unpack=path.join(directory,'unpack');await fs.mkdir(unpack);
+ await exec(process.platform==='win32'?'tar.exe':'tar',['-xzf',result.downloadPath,'-C',unpack],{windowsHide:true});
+ const sql=await fs.readFile(path.join(unpack,'database.sql'));
+ const manifest=JSON.parse(await fs.readFile(path.join(unpack,'manifest.json'),'utf8'));
+ assert.equal(createHash('sha256').update(sql).digest('hex'),manifest.sqlSha256);
+ assert.deepEqual((await fs.readdir(unpack)).sort(),['RECOVERY.txt','database.sql','manifest.json']);
+ url.pathname='/'+target;
+ restored=new Client({connectionString:url.toString()});await restored.connect();
+ await restored.query('DROP SCHEMA public');
+ const psql=process.env.PSQL_PATH||(process.platform==='win32'?'C:\\Program Files\\PostgreSQL\\18\\bin\\psql.exe':'psql');
+ await exec(psql,['--set','ON_ERROR_STOP=1','--host',url.hostname,'--port',url.port||'5432','--username',decodeURIComponent(url.username),'--dbname',target,'--file',path.join(unpack,'database.sql')],{windowsHide:true,env:{...process.env,PGPASSWORD:decodeURIComponent(url.password)},timeout:60000});
+ assert.equal((await restored.query('SELECT name FROM students')).rows[0].name,'Fictional restore fixture');
+ assert.deepEqual((await restored.query('SELECT image FROM student_photos')).rows[0].image,photo);
+ await result.cleanup();await assert.rejects(fs.access(result.downloadPath));
+});

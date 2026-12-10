@@ -3,6 +3,7 @@ const path = require('node:path');
 const { existsSync } = require('node:fs');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const { requestDiagnostics } = require('../shared/diagnostics');
 const { createDatabase } = require('../database/client');
 const { createAuth } = require('../features/auth/auth.routes');
 const { studentsRoutes } = require('../features/students/students.routes');
@@ -24,9 +25,12 @@ const {semesterRoutes}=require('../features/gate/semesters');
 function createApp(config, options = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(requestDiagnostics);
   app.use(helmet({ contentSecurityPolicy: { directives: {
     // A closed-LAN HTTP deployment must not upgrade local assets to HTTPS.
     upgradeInsecureRequests: config.secureCookies ? [] : null,
+    // Selected local photos use object URLs until the user saves the record.
+    imgSrc: ["'self'", 'data:', 'blob:'],
   } } }));
   app.use(cookieParser());
   app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -47,6 +51,7 @@ function createApp(config, options = {}) {
     }
     next();
   });
+  app.use('/api/mis-semesters', require('../features/semesters/roster.routes').rosterRoutes(db,auth));
   app.use('/api/students', express.json({ limit: '64kb', inflate: false }));
   app.use(express.json({ limit: '16kb', inflate: false }));
   app.get('/api/health', (req, res) => {
@@ -55,11 +60,12 @@ function createApp(config, options = {}) {
   app.use('/api/devices', deviceRoutes(config, devices));
   app.use('/api/auth', auth.router);
   app.use('/api/users', usersRoutes(db, auth));
+  app.use('/api/guard-directory', require('../features/users/guard-directory').guardDirectoryRoutes(db, auth));
   app.use('/api/students', studentsRoutes(db, auth));
   app.use('/api/entry-logs', entryRoutes(db, config, devices, auth,gate));
   app.use('/api/semesters',semesterRoutes(db,auth));
   if(gate) app.use('/api/gate',gateStaffRoutes(db,config,gate,auth));
-  app.use('/api/violations', violationsRoutes(db, auth));
+  app.use('/api/violations', violationsRoutes(db, auth,config));
   app.use('/api/system', systemRoutes(config, devices, auth, db));
   app.use('/api/guard', guardRoutes(db, config, devices, auth));
   if (config.serveFrontend) {

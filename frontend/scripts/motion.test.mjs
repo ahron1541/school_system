@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {transition} from '../src/shared/lib/motion.js';
+
+test('motion preserves updates, accessibility, fallback and latest navigation',async()=>{
+  let reduced=false,tutorial=false,animations=0;
+  globalThis.window={matchMedia:()=>({matches:reduced})};
+  globalThis.document={documentElement:{dataset:{}},querySelector:()=>tutorial?{}:null};
+  const target={isConnected:true,style:{},animate:()=>{animations++;return {finished:Promise.resolve(),cancel(){}};}};
+  let updates=0;
+  transition(()=>updates++,{target});
+  assert.equal(updates,1,'fallback commits before animation finishes');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(updates,1);assert.equal(animations,1);
+  assert.equal(target.style.viewTransitionName,'');
+  reduced=true;
+  transition(()=>updates++,{target});
+  assert.equal(updates,2);assert.equal(animations,1);
+  reduced=false;tutorial=true;
+  transition(()=>updates++,{target});
+  assert.equal(updates,3);assert.equal(animations,1);
+  tutorial=false;
+  const pending=[];
+  document.startViewTransition=commit=>{
+    let finish;
+    const view={commit,ready:Promise.resolve(),finished:new Promise(resolve=>finish=resolve),finish:()=>finish(),skipped:false,skipTransition(){this.skipped=true;}};
+    pending.push(view);return view;
+  };
+  const applied=[];
+  transition(()=>applied.push('old'),{target});
+  transition(()=>applied.push('new'),{target});
+  assert.equal(pending[0].skipped,true);
+  pending[0].commit();pending[1].commit();
+  assert.deepEqual(applied,['new']);
+  pending[0].finish();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(target.style.viewTransitionName,'workspace-content');
+  pending[1].finish();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(target.style.viewTransitionName,'');
+  assert.equal(document.documentElement.dataset.motion,undefined);
+  document.startViewTransition=()=>{throw new Error('unsupported transition');};
+  transition(()=>updates++,{target});
+  assert.equal(updates,4);assert.equal(target.style.viewTransitionName,'');
+  delete globalThis.window;delete globalThis.document;
+});

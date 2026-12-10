@@ -1,0 +1,147 @@
+import {createServer} from 'vite';
+import {chromium,expect} from '@playwright/test';
+import assert from 'node:assert/strict';
+import {mkdir,readFile} from 'node:fs/promises';
+import {csvCell} from '../src/shared/lib/csv.js';
+import {reportDateSummary} from '../src/features/violations/reportDateSummary.js';
+assert.equal(reportDateSummary({period:'month',anchor:'2026-12-02'},'2026-12-02'),'Dec 1, 2026 - Dec 2, 2026 / Month to date');
+assert.equal(reportDateSummary({period:'month',anchor:'2024-02-15'},'2026-12-02'),'Feb 1, 2024 - Feb 29, 2024');
+assert.equal(reportDateSummary({period:'week',anchor:'2026-12-02'},'2026-12-02'),'Nov 30, 2026 - Dec 2, 2026 / Week to date');
+const server=await createServer({plugins:[{name:'reporting-fixture',configureServer(server){
+ server.middlewares.use('/__reporting',async(req,res,next)=>{try{res.setHeader('Content-Type','text/html');res.end(await server.transformIndexHtml('/__reporting','<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div><script type="module" src="/scripts/fixtures/reporting.jsx"></script></body></html>'));}catch(e){next(e);}});
+}}],server:{host:'127.0.0.1',port:0}});
+await server.listen();
+const browser=await chromium.launch({channel:'msedge',headless:true});
+const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1440,height:1000}}),errors=[];let requests=0,fail=false,catalogWrites=0,catalogBody,lastReportQuery;
+const catalog=[{code:'OTHER',name:'Other',severity:null,active:true,revision:1},{code:'NO_ID',name:'Fictional no ID',severity:'MINOR',active:true,revision:1}];
+page.on('pageerror',e=>errors.push(e.message));
+const semester='11111111-1111-4111-8111-111111111111';
+const response={period:'custom',range:{from:'2026-11-01',to:'2026-11-30'},timezone:'Asia/Manila',generatedAt:'2026-12-01T02:00:00Z',historicalGaps:0,filters:{},rankings:{course:[],major:[],year:[],section:[]},records:[{id:'fixture',studentId:'fixture',studentNo:'209900001',name:'FICTIONAL STUDENT',course:'Historical IT',year:'2',section:'A',semesterName:'Fictional Demo',academicSource:'Historical roster',description:'=Fictional report',status:'ACTIVE',caseClassification:'UNREVIEWED',counted:false,recordedAt:'2026-11-15T02:00:00Z',incidentDate:'2026-11-15'}]};
+response.records[0].recordedInPeriod=true;
+await page.route('**/api/violations/**',async route=>{
+ const url=new URL(route.request().url());let data;
+ if(url.pathname.endsWith('/options'))data={today:'2026-12-01',semesters:[{id:semester,name:'Fictional Demo',active:true}],academic:[{course:'Historical IT',major:'',year:'2',section:'A'}]};
+ else if(url.pathname.includes('/catalog')){
+  if(route.request().method()==='GET')data=catalog;
+  else {catalogWrites++;catalogBody=route.request().postDataJSON();catalog[1]={...catalogBody,revision:2};data={code:'NO_ID'};}
+ }
+ else if(url.pathname.endsWith('/reports')){
+  requests++;lastReportQuery=url.searchParams;
+  if(fail)return route.fulfill({status:503,json:{success:false,message:'Fixture unavailable'}});
+  const scope=url.searchParams.get('semester');
+  data={...response,semesterLabel:scope===semester?'Fictional Demo':scope==='unassigned'?'Semester not assigned':'All semesters',range:url.searchParams.get('period')==='all'?{from:null,to:'2026-12-01'}:response.range};
+ }
+ else data=[];
+ await route.fulfill({json:{success:true,data}});
+});
+try{
+ await page.clock.setFixedTime(new Date('2026-12-01T02:00:00Z'));
+ await mkdir('artifacts/reporting',{recursive:true});
+ await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__reporting');
+ await expect(page.getByRole('button',{name:'Preview Report'})).toBeEnabled();
+ assert.equal(requests,0,'No report generated before Preview');
+ const program=page.getByRole('dialog',{name:'Program',exact:true});
+ const majorTrigger=page.locator('.filter-trigger').filter({hasText:'Major'});
+ const before=await majorTrigger.boundingBox();
+ await page.getByRole('button',{name:'Program: All',exact:true}).click();
+ const after=await majorTrigger.boundingBox();
+ assert.deepEqual(after,before,'Opening a selector must not move neighboring fields');
+ await expect(program.getByRole('searchbox')).toBeFocused();
+ await program.getByRole('checkbox',{name:'Historical IT'}).check();
+ assert.equal(await program.getByRole('checkbox').evaluate(e=>getComputedStyle(e).accentColor),'rgb(36, 115, 87)');
+ for(const width of [390,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:1000});
+  await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+  await expect(program).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.screenshot({path:'artifacts/reporting/'+width+'-'+theme+'-selected-filter.png'});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await page.evaluate(()=>document.documentElement.dataset.theme='light');
+ await program.getByRole('button',{name:'Done',exact:true}).focus();
+ await page.keyboard.press('Tab');
+ await expect(program.getByRole('button',{name:'Close Program selection'})).toBeFocused();
+ await program.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove Historical IT from Program',exact:true})).toBeVisible();
+ const major=page.getByRole('dialog',{name:'Major',exact:true});
+ await majorTrigger.click();
+ await expect(program).toHaveCount(0);
+ await major.getByRole('checkbox',{name:'Not specified'}).check();
+ await major.getByRole('checkbox').press('Escape');
+ await expect(page.getByRole('dialog',{name:'Disciplinary report'})).toBeVisible();
+ await expect(majorTrigger).toBeFocused();
+ await page.getByRole('button',{name:'Remove Historical IT from Program',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Remove Not specified from Major',exact:true})).toHaveCount(0);
+ await expect(page.getByText('Semester reporting dates',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Save reporting dates'})).toHaveCount(0);
+ await page.getByRole('combobox',{name:/^Semester/}).selectOption(semester);
+ await page.getByRole('combobox',{name:/^Period/}).selectOption('custom');
+ await expect(page.getByLabel('Start date',{exact:true})).toHaveValue('2026-12-01');
+ await page.getByLabel('Start date',{exact:true}).fill('2026-11-01');
+ await page.getByLabel('End date',{exact:true}).fill('2026-11-30');
+ await page.getByRole('button',{name:'Preview Report'}).click();
+ await expect(page.getByRole('cell',{name:'FICTIONAL STUDENT 209900001',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeEnabled();
+ assert.equal(lastReportQuery.get('semester'),semester);assert.equal(lastReportQuery.get('period'),'custom');
+ assert.equal(lastReportQuery.get('from'),'2026-11-01');assert.equal(lastReportQuery.get('to'),'2026-11-30');
+ for(const width of [360,390,1440])for(const theme of ['light','dark']){
+  await page.setViewportSize({width,height:1000});await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.getByRole('combobox',{name:/^Semester/}).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await page.screenshot({path:'artifacts/reporting/'+width+'-'+theme+'.png',fullPage:true});
+  await page.getByRole('cell',{name:'FICTIONAL STUDENT 209900001',exact:true}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:'artifacts/reporting/'+width+'-'+theme+'-results.png',fullPage:true});
+ }
+ await page.setViewportSize({width:1440,height:1000});
+ await page.getByRole('button',{name:'Export report',exact:true}).click();
+ await page.getByRole('radio',{name:/CSV data/}).check();
+ const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download CSV'}).click();
+ const csv=await readFile(await (await downloaded).path(),'utf8');
+ assert.ok(csv.includes('FICTIONAL STUDENT'));assert.ok(csv.includes("'=Fictional report"));assert.ok(csv.includes('"Semester","Fictional Demo"'));
+ await page.getByRole('radio',{name:/PDF report/}).check();
+ const pdfDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF'}).click();
+ const pdfBytes=await readFile(await (await pdfDownload).path());
+ const {getDocument}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const pdfTask=getDocument({data:new Uint8Array(pdfBytes),useSystemFonts:true}),pdf=await pdfTask.promise;
+ let pdfText='';for(let i=1;i<=pdf.numPages;i++)pdfText+=(await (await pdf.getPage(i)).getTextContent()).items.map(i=>i.str).join(' ');
+ assert.ok(pdfText.includes('FICTIONAL STUDENT'));assert.ok(pdfText.includes('209900001'));await pdfTask.destroy();
+ await page.getByRole('dialog',{name:'Export report',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByLabel('End date',{exact:true}).fill('2026-11-29');
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeDisabled();
+ assert.equal(requests,1);
+ fail=true;await page.getByRole('button',{name:'Preview Report'}).click();
+ await expect(page.getByRole('alert')).toContainText('Fixture unavailable');
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeDisabled();
+ fail=false;await page.getByRole('button',{name:'Retry preview'}).click();
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeEnabled();
+ await page.getByRole('combobox',{name:/^Period/}).selectOption('all');
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Start date',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Preview Report'}).click();
+ await expect(page.getByRole('heading',{name:'All dates through 2026-12-01'})).toBeVisible();
+ assert.equal(lastReportQuery.get('semester'),semester);assert.equal(lastReportQuery.get('period'),'all');
+ await page.getByRole('combobox',{name:/^Semester/}).selectOption('unassigned');
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Preview Report'}).click();
+ await expect(page.getByRole('button',{name:'Export report',exact:true})).toBeEnabled();
+ assert.equal(lastReportQuery.get('semester'),'unassigned');
+ await page.getByRole('combobox',{name:/^Semester/}).focus();
+ await page.keyboard.press('Tab');
+ await expect(page.getByRole('combobox',{name:/^Period/})).toBeFocused();
+ assert.equal(csvCell('=2+2'),'"\'=2+2"');
+ await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/__reporting?catalog');
+ await page.getByRole('button',{name:'Edit',exact:true}).click();
+ await page.getByLabel('Violation name').fill('Fictional renamed offense');
+ await page.getByRole('combobox',{name:/Classification/}).selectOption('MAJOR');
+ await page.getByLabel('Available for new reports').uncheck();
+ await page.getByRole('button',{name:'Review change'}).click();
+ await expect(page.getByRole('dialog',{name:'Save violation catalog change?'})).toBeVisible();
+ assert.equal(catalogWrites,0,'Confirmation required before mutation');
+ await page.getByRole('button',{name:'Save change',exact:true}).click();
+ await expect(page.getByText('Violation catalog saved.')).toBeVisible();
+ assert.equal(catalogWrites,1);assert.equal(catalogBody.active,false);assert.equal(catalogBody.severity,'MAJOR');
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'artifacts/reporting/catalog-mobile.png',fullPage:true});
+ assert.deepEqual(errors,[]);
+ console.log('PASS: independent semester/date filters, all dates, unassigned scope, no configuration, keyboard navigation, stale exports, error retry, PDF/CSV and responsive themes.');
+}finally{await browser.close();await server.close();}

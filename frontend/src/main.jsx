@@ -8,5 +8,7 @@ import './features/guard/guard.css';
 import './app/loading.css';
 import './app/modals.css';
 import './app/polish.css';
+import './app/motion.css';
+import './app/mobile.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><ConfirmProvider><App /></ConfirmProvider></React.StrictMode>);

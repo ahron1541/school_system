@@ -1,0 +1,10 @@
+.guard-office-review{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+.guard-office-status{margin:0 0 12px;color:var(--text)}
+.guard-office-status span{color:var(--muted)}
+.guard-extension-history{margin:14px 0}
+.guard-extension-history h4{font-size:14px;margin:0 0 6px}
+.guard-extension-history ol{margin:0;padding-left:22px}
+.guard-extension-history li{padding:6px 0;border-bottom:1px solid var(--border)}
+.guard-extension-history p{margin:4px 0;color:var(--muted)}
+.guard-extension-reason{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+.guard-extension-reason textarea{width:100%;min-height:88px}

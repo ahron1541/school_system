@@ -1,0 +1,11 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import AdminStudentTable from '../../src/features/students/components/AdminStudentTable';
+import '../../src/app/styles.css';
+import '../../src/app/access.css';
+import '../../src/app/polish.css';
+import '../../src/features/students/student-records.css';
+import '../../src/shared/components/table-controls.css';
+import '../../src/app/mobile.css';
+const items=[{id:'fictional',studentNo:'209900001',name:'Fictional Student',course:'BS Information Technology',year:'2',section:'A',active:true}];
+createRoot(document.getElementById('root')).render(<div className="app-shell" data-role="ADMIN"><main style={{padding:16,width:'100%',minWidth:0}}><h1>Fictional masterlist</h1><div className="record-filter-fields"><label>Program<select><option>All</option></select></label><label>Year<select><option>All</option></select></label></div><div className="admin-student-list"><AdminStudentTable items={items} rowOffset={20} onSelect={()=>{}} onSort={()=>{}}/></div></main></div>);

@@ -1,0 +1,87 @@
+.student-list{container-type:inline-size;--student-muted:#53615b}
+[data-theme=dark] .student-list{--student-muted:#b8c6be}
+.student-list .student-record-toolbar{display:grid;grid-template-columns:minmax(180px,1fr) auto auto auto;gap:10px;align-items:center;margin:20px 0 12px}
+.student-record-toolbar .scoped-search{max-width:none}
+.student-record-toolbar .scoped-search>label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.student-record-toolbar .scoped-search-input{min-height:44px;border-radius:5px}
+.student-record-switches{border:0;padding:0;margin:0;min-width:0}
+.student-record-switches>div{display:flex;border:1px solid var(--border);border-radius:5px;overflow:hidden}
+.student-record-switches button{min-height:44px;padding:8px 12px;border:0;border-right:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.student-record-switches button:last-child{border-right:0}
+.student-record-switches button{font-weight:600;transition:background-color 120ms ease-out,color 120ms ease-out}
+.student-record-switches button[aria-pressed=true]{background:#226650;color:#fff}
+.student-record-switches button:focus-visible{outline:2px solid var(--text);outline-offset:-4px}
+.student-list .student-filter-toggle{min-height:44px;gap:8px;white-space:nowrap;font-size:13px}
+.student-filter-count{background:#226650;color:white;border-radius:50%;min-width:20px;min-height:20px;display:inline-grid;place-items:center;font-size:12px}
+.student-list .student-academic-panel{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px;background:var(--soft);border:1px solid var(--border);border-radius:6px}
+.student-list .student-academic-panel[hidden]{display:none}
+.student-academic-panel label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12px;font-weight:600}
+.student-academic-panel select{width:100%;min-width:0;max-width:none;min-height:44px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);padding:8px;font:inherit;font-weight:400;font-size:13px}
+.student-list .active-filters{align-items:center;min-height:44px;margin:8px 0}
+.student-active-filter-space{min-height:60px;display:flow-root}
+.student-list .records-scroll[aria-busy=true] table{opacity:1;transition:none}
+.student-record-feedback .refresh-line{position:relative}
+.student-record-feedback .refresh-line>span{position:absolute;right:0;top:100%;white-space:nowrap;font-size:12px}
+@media(prefers-reduced-motion:reduce){.student-record-switches button{transition:none}}
+.student-list .filter-token{border-radius:20px;min-height:44px;padding:8px 12px;font-size:12px}
+.student-list .filter-token{background:#e3f0e9;color:#20543d}
+[data-theme=dark] .student-list .filter-token{background:#254334;color:#d1ebdc}
+.student-record-feedback .refresh-line{justify-content:flex-end;margin:0;padding:0}
+.student-record-feedback .resource-feedback{margin:8px 0 0}
+.student-page-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.student-page-actions .resource-feedback{margin:0}
+.student-page-actions .button{min-height:44px}
+.student-list .records-scroll td{padding:2px 12px;line-height:1.4;font-size:13px;height:48px}
+.student-list .records-scroll .person-button{padding:0;gap:0;color:inherit}
+.student-list .records-scroll .person-button:hover{text-decoration:underline;text-underline-offset:3px}
+.student-list .records-scroll .enrolled{font-size:11px;padding:3px 8px;border-radius:4px}
+.student-list .student-record-feedback:has(.refresh-line){margin-top:4px}
+.student-list .records-scroll thead th{background:color-mix(in srgb,var(--surface,#fff) 94%,#37765d);color:var(--text,#23332d)}
+.student-list .table-scroll.records-scroll{overflow:auto;max-width:100%;min-width:0}
+.student-list .records-scroll th{padding:10px 12px;font-size:12px}
+.student-list .records-scroll .person-button{min-height:44px}
+.student-list .records-scroll .person-button:has(.student-list-photo){gap:10px;text-align:left}
+.student-list .records-scroll .student-list-photo{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--soft)}
+.student-list .student-list-photo img{width:100%;height:100%;object-fit:cover}
+.student-list .student-row-actions{display:flex;gap:6px;white-space:nowrap}
+.student-list .student-row-actions .icon-button{width:44px;height:44px;min-width:44px;padding:0;flex:none}
+.student-list .records-scroll{scrollbar-gutter:stable}
+.student-list .student-records-table{table-layout:fixed;width:100%;min-width:1200px}
+.student-list .student-records-table.has-contact{min-width:1380px}
+.student-col-id{width:130px}.student-col-name{width:22%}
+.student-col-year{width:100px}.student-col-section{width:85px}
+.student-col-classification{width:120px}.student-col-contact{width:180px}
+.student-col-rfid{width:145px}.student-col-status{width:110px}
+.student-list .records-scroll td{overflow-wrap:anywhere}
+.student-list .records-scroll .person-button{max-width:100%;min-width:0;white-space:normal;text-align:left}
+.student-list .records-scroll .person-button>span,.student-list .records-scroll .person-button>strong{min-width:0}
+.admin-student-list .admin-students-table{width:100%;min-width:1000px;table-layout:fixed}
+.admin-student-list .admin-students-table th{padding:10px 14px;background:#edf3f0}
+.admin-student-list .admin-students-table td{padding:6px 14px;height:56px;vertical-align:middle}
+.admin-student-list .admin-students-table th:first-child{width:64px}
+.admin-student-list .admin-students-table th:nth-child(2){width:130px}
+.admin-student-list .admin-students-table th:nth-child(3){width:28%}
+.admin-student-list .admin-students-table th:nth-child(4){width:auto}
+.admin-student-list .admin-students-table th:nth-child(5){width:160px}
+.admin-student-list .admin-students-table th:nth-child(6){width:130px}
+.admin-student-list .admin-students-table th:last-child{width:116px}
+.admin-student-list .admin-student-identity{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.admin-student-list .admin-student-identity .person-button{display:flex;flex-direction:row;align-items:center;gap:10px;text-align:left}
+.admin-student-list .admin-student-identity strong{overflow-wrap:anywhere}
+.admin-student-list .student-classification,.admin-student-list .student-rfid-badge,.admin-student-list .student-enrollment-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:12px;line-height:1.4;background:#eef2f0;color:#45534c;white-space:nowrap}
+.admin-student-list .student-classification.is-irregular{background:#fff0b6;color:#655000}
+.admin-student-list .student-classification.is-new{background:#e1eaff;color:#294b87}
+.admin-student-list .student-rfid-badge.is-registered,.admin-student-list .student-enrollment-badge.is-enrolled{background:#e1eee7;color:#22523e}
+.admin-student-list .student-edit-action{border:1px solid var(--border);border-radius:8px;color:var(--accent)}
+.admin-student-list .cell-small{font-size:12px;line-height:1.4;margin-top:2px}
+[data-theme=dark] .admin-student-list .admin-students-table th{background:#26352e}
+[data-theme=dark] .admin-student-list .student-classification,[data-theme=dark] .admin-student-list .student-rfid-badge,[data-theme=dark] .admin-student-list .student-enrollment-badge{background:#303b35;color:#dce6df}
+[data-theme=dark] .admin-student-list .student-classification.is-irregular{background:#443b17;color:#ffe891}
+[data-theme=dark] .admin-student-list .student-classification.is-new{background:#243a61;color:#d8e5ff}
+[data-theme=dark] .admin-student-list .student-rfid-badge.is-registered,[data-theme=dark] .admin-student-list .student-enrollment-badge.is-enrolled{background:#193d2f;color:#b8edcc}
+.student-list .records-scroll .person-button strong{font-size:13px}
+.student-list .records-scroll .record-view-action{min-height:44px}
+.student-list .record-pager{border-top:1px solid var(--border);margin-top:10px}
+@container(max-width:950px){.student-list .student-record-toolbar{grid-template-columns:1fr auto auto}.student-record-toolbar .scoped-search{grid-column:1/-1}.student-list .student-academic-panel{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:630px){.student-list .student-record-toolbar{grid-template-columns:1fr auto}.student-record-toolbar .scoped-search{grid-column:1/-1}.student-record-toolbar .student-filter-toggle{grid-column:1/-1;justify-self:end}.student-list .student-academic-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:430px){.student-list .student-record-toolbar{grid-template-columns:minmax(0,1fr)}.student-record-toolbar .scoped-search,.student-record-toolbar .student-filter-toggle{grid-column:1}.student-record-switches button{flex:1}.student-list .student-academic-panel{grid-template-columns:1fr}}

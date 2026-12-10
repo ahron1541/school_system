@@ -23,8 +23,9 @@ function adminScannerRoutes(db, auth, config) {
   router.use(auth.requireAuth, auth.allow('ADMIN','REGISTRAR'), enabled, express.json({ limit: '1kb', inflate: false }));
   router.post('/captures', async (req, res) => {
     const body = req.body;
-    if (!body || Array.isArray(body) || Object.keys(body).some((key) => key !== 'studentId') || (body.studentId !== undefined && !uuid.test(body.studentId))) throw new ApiError(422, 'INVALID_CAPTURE', 'Provide a valid student ID or an empty object.');
-    respond(res, await service.start(req.sessionHash, body.studentId || null), 201);
+    if (!body || Array.isArray(body) || Object.keys(body).some((key) => !['studentId','purpose'].includes(key)) || (body.studentId !== undefined && !uuid.test(body.studentId)) || (body.purpose !== undefined && !['validation','enrollment'].includes(body.purpose))) throw new ApiError(422, 'INVALID_CAPTURE', 'Provide valid capture settings.');
+    if(body.purpose==='validation'&&req.auth.user.role!=='ADMIN') throw new ApiError(403,'FORBIDDEN','Only administrators may validate IDs.');
+    respond(res, await service.start(req.sessionHash, body.studentId || null,body.purpose || 'enrollment'), 201);
   });
   router.get('/captures/:id', (req, res) => respond(res, service.read(req.params.id, req.sessionHash)));
   router.delete('/captures/:id', (req, res) => { service.cancel(req.params.id, req.sessionHash); respond(res, null); });

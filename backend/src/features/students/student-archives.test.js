@@ -1,0 +1,56 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {randomUUID,randomBytes,createHash}=require('node:crypto');
+const {once}=require('node:events');
+const {readFile,readdir}=require('node:fs/promises');
+const path=require('node:path');
+const {Client}=require('pg');
+const {createDatabase}=require('../../database/client');
+const {createApp}=require('../../app/app');
+test('semester archive with fictional non-enrolled student: permissions, retries, history and unchanged identity',async t=>{
+ const admin=new Client({connectionString:process.env.DATABASE_URL});await admin.connect();
+ const schema='test_archive_'+randomUUID().replaceAll('-','');await admin.query('CREATE SCHEMA '+schema);
+ const url=new URL(process.env.DATABASE_URL);url.searchParams.set('options','-c search_path='+schema);
+ const db=createDatabase(url.toString());let server;
+ t.after(async()=>{if(server)await new Promise(resolve=>server.close(resolve));await db.close();await admin.query('DROP SCHEMA '+schema+' CASCADE');await admin.end();});
+ const folder=path.join(__dirname,'../../database/migrations');
+ for(const file of (await readdir(folder)).filter(f=>f.endsWith('.sql')&&f!=='015_student_archives.sql').sort())await db.query(await readFile(path.join(folder,file),'utf8'));
+ server=createApp({deviceKey:randomBytes(32).toString('hex')},{db}).listen(0,'127.0.0.1');await once(server,'listening');
+ const base='http://127.0.0.1:'+server.address().port+'/api';
+ async function request(route,staff,method='GET',body){const response=await fetch(base+route,{method,headers:{...(staff?{Cookie:staff.cookie,'X-CSRF-Token':staff.csrf||''}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});return {status:response.status,...await response.json()};}
+ async function session(role){const id=randomUUID(),token=randomBytes(32).toString('hex');await db.query('INSERT INTO users(id,username,full_name,password_hash,role) VALUES($1,$2,$2,$3,$4)',[id,id,'unused',role]);await db.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[createHash('sha256').update(token).digest('hex'),id]);const staff={id,cookie:'gate_session='+token};staff.csrf=(await request('/auth/me',staff)).data.csrfToken;return staff;}
+ const officer=await session('DISCIPLINE'),guard=await session('GUARD'),staff=await session('ADMIN');
+ assert.equal((await request('/students/archive-options',staff)).data.enabled,false);
+ await db.query(await readFile(path.join(folder,'015_student_archives.sql'),'utf8'));
+ const student=randomUUID(),current=randomUUID(),previous=randomUUID();
+ await db.query("INSERT INTO students(id,student_no,full_name,rfid_uid,course,year_level,section,active) VALUES($1,'209900001','FICTIONAL ARCHIVE STUDENT','AABBCCDD','BSIT','2','A',false)",[student]);
+ await db.query("INSERT INTO semesters(id,name,active,created_by) VALUES($1,'1st Semester 2099-2100',true,$3),($2,'2nd Semester 2098-2099',false,$3)",[current,previous,staff.id]);
+ const before=(await db.query('SELECT * FROM students WHERE id=$1',[student])).rows[0];
+ const route='/students/'+student+'/archives',body={semesterId:current,requestId:randomUUID(),reason:'Fictional practice only'};
+ assert.equal((await request(route,null,'POST',body)).status,401);
+ for(const user of [guard,officer]){assert.equal((await request(route,user,'POST',body)).status,403);assert.equal((await request('/students/directory?archiveState=archived&archiveSemesterId='+current,user)).status,403);}
+ assert.equal((await request(route,staff,'POST',{...body,semesterId:randomUUID()})).status,422);
+ const results=await Promise.all([request(route,staff,'POST',body),request(route,staff,'POST',body)]);
+ assert.deepEqual(results.map(r=>r.status),[200,200]);assert.equal(results[0].data.id,results[1].data.id);
+ const archiveId=results[0].data.id;
+ assert.equal((await request(route,staff,'POST',{...body,reason:'Changed request'})).status,409);
+ assert.equal((await request(route,staff,'POST',{...body,requestId:randomUUID()})).status,409);
+ const list=state=>request('/students/directory?sortBy=lastName&archiveState='+state+'&archiveSemesterId='+current,staff);
+ assert.equal((await list('listed')).data.total,0);const archived=await list('archived');assert.equal(archived.data.total,1);assert.equal(archived.data.items[0].archive.semester_id,current);
+ assert.equal((await request('/students/directory',guard)).data.total,1);
+ const older=await request(route,staff,'POST',{semesterId:previous,requestId:randomUUID()});assert.equal(older.status,200);
+ const restore=route+'/'+archiveId+'/restore',restoreBody={semesterId:current,requestId:randomUUID()};
+ assert.equal((await request(restore,guard,'POST',restoreBody)).status,403);
+ assert.equal((await request(restore,staff,'POST',restoreBody)).status,200);
+ assert.equal((await request(restore,staff,'POST',restoreBody)).data.replayed,true);
+ assert.equal((await request(restore,staff,'POST',{...restoreBody,requestId:randomUUID()})).status,409);
+ assert.equal((await list('listed')).data.total,1);assert.equal((await list('archived')).data.total,0);
+ assert.equal((await request('/students/directory?archiveState=archived&archiveSemesterId='+previous,staff)).data.total,1);
+ const history=(await request('/students/'+student+'/archive-history',staff)).data;assert.equal(history.length,2);assert.equal(history.filter(h=>h.restored_at).length,1);
+ assert.deepEqual((await db.query('SELECT * FROM students WHERE id=$1',[student])).rows[0],before);
+ assert.equal(Number((await db.query("SELECT count(*) FROM audit_logs WHERE action IN ('student.archived','student.restored')")).rows[0].count),3);
+ const newer=await request(route,staff,'POST',{...body,requestId:randomUUID()});assert.equal(newer.status,200);
+ assert.equal((await request(restore,staff,'POST',restoreBody)).status,409);assert.equal((await list('archived')).data.total,1);
+ assert.equal((await request(route,staff,'POST',body)).status,409);
+ await db.query('UPDATE semesters SET active=false');assert.equal((await request('/students/archive-options',staff)).data.semesters.some(s=>s.active),false);
+});

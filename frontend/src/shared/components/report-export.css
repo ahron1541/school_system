@@ -1,0 +1,8 @@
+.report-format { border: 0; margin: 20px 0; padding: 0; display: grid; gap: 10px; }
+.report-format legend { font-weight: 600; margin-bottom: 10px; }
+.report-format label { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px; min-height: 64px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.report-format label.selected { border-color: var(--accent); background: var(--soft); }
+.report-format input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.report-format strong,.report-format small { display: block; }
+.report-format small { margin-top: 4px; color: var(--muted); }
+.export-scope { margin-top: 8px; line-height: 1.5; }

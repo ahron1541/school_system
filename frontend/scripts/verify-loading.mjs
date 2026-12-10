@@ -62,7 +62,7 @@ try {
   await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
   await page.screenshot({ path: 'artifacts/sidebar-header-collapsed.png', fullPage: true });
   await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Students', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Student List|Student Records)$/, exact: true }).click();
   await expect(page.locator('.person-button').filter({ hasText: student.name })).toBeVisible();
   studentDelay = 800; failStudents = true;
   await page.getByRole('button', { name: 'Refresh students', exact: true }).click();
@@ -96,7 +96,7 @@ try {
   await expect(page.getByRole('button', { name: 'Save student', exact: true })).toBeDisabled();
   await expect(page.getByText('Photo saved.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Violations', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Report Violation|Incident Reports)$/, exact: true }).click();
   await page.getByRole('combobox', { name: 'Student', exact: true }).selectOption(student.id);
   await page.getByLabel('Description', { exact: true }).fill('Test incident description');
   await page.getByRole('button', { name: 'Record violation', exact: true }).click();
@@ -105,7 +105,7 @@ try {
   await page.getByRole('button', { name: 'Clear violation', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Clearing...', exact: true })).toBeDisabled();
   await expect(page.getByText('Violation cleared.', { exact: true })).toBeVisible();
-  await page.getByRole('navigation').getByRole('link', { name: 'Gate activity', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name:'Gate Activity Logs', exact: true }).click();
   eventDelay = 1000;
   await page.getByLabel('Activity date', { exact: true }).fill('2000-01-01');
   await expect(page.getByRole('status', { name: 'Retrieving gate activity', exact: true })).toBeVisible();

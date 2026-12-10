@@ -1,0 +1,14 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import DisciplinaryReport from '../../src/features/violations/DisciplinaryReport';
+import OffenseCatalog from '../../src/features/violations/OffenseCatalog';
+import ManualBackup from '../../src/features/system/components/ManualBackup';
+import ConfirmProvider from '../../src/shared/components/ConfirmProvider';
+import '../../src/app/styles.css';
+import '../../src/app/access.css';
+import '../../src/app/modals.css';
+import '../../src/app/polish.css';
+import '../../src/app/motion.css';
+import '../../src/features/violations/violations.css';
+import '../../src/app/mobile.css';
+createRoot(document.getElementById('root')).render(<ConfirmProvider>{location.search.includes('backup')?<main style={{padding:24}}><ManualBackup/></main>:location.search.includes('catalog')?<main><OffenseCatalog/></main>:<DisciplinaryReport types={[{code:'NO_ID',name:'No ID Card'}]} user={{role:'ADMIN',fullName:'Fictional Administrator'}} onClose={()=>{}}/>}</ConfirmProvider>);

@@ -14,7 +14,7 @@ export function useGateStream(display=false) {
         clearTimeout(expiry);clearTimeout(watchdog);
         setState({data,loading:false,error:''});
         watchdog=setTimeout(unavailable,5000);
-        if(data.scan) expiry=setTimeout(()=>setState(previous=>({...previous,data:previous.data?{...previous.data,scan:null}:null})),Math.max(0,new Date(data.scan.expiresAt)-new Date(data.serverTime)));
+        if(data.scan) expiry=setTimeout(()=>setState(previous=>previous.data?.scan?.id===data.scan.id?({...previous,data:{...previous.data,scan:null}}):previous),Math.max(0,new Date(data.scan.expiresAt)-new Date(data.serverTime)));
       } catch {unavailable();}
       });
       stream.addEventListener('unavailable',unavailable);stream.onerror=unavailable;

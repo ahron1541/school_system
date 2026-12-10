@@ -1,0 +1,37 @@
+:root { --motion-fast:150ms; --motion-normal:220ms; --motion-layout:220ms; --motion-ease:cubic-bezier(.2,.8,.2,1); view-transition-name:none; }
+::view-transition { pointer-events:none; }
+::view-transition-group(workspace-content) { animation-duration:var(--motion-normal); animation-timing-function:var(--motion-ease); }
+::view-transition-old(workspace-content) { animation:workspace-out var(--motion-normal) ease-out both; }
+::view-transition-new(workspace-content) { animation:workspace-in var(--motion-normal) ease-out both; }
+html[data-motion=forward]::view-transition-old(workspace-content) { animation:step-out-left var(--motion-normal) ease-out both; }
+html[data-motion=forward]::view-transition-new(workspace-content) { animation:step-in-right var(--motion-normal) ease-out both; }
+html[data-motion=backward]::view-transition-old(workspace-content) { animation:step-out-right var(--motion-normal) ease-out both; }
+html[data-motion=backward]::view-transition-new(workspace-content) { animation:step-in-left var(--motion-normal) ease-out both; }
+::view-transition-group(student-portrait) { animation-duration:220ms; animation-timing-function:var(--motion-ease); }
+html[data-motion=portrait] .app-modal[open] { animation:none; }
+.app-modal[open] { animation:dialog-arrive 220ms var(--motion-ease); }
+@keyframes dialog-arrive { from { opacity:0;transform:translateY(8px) scale(.985); } to { opacity:1;transform:none; } }
+.tutorial-panel { animation:workspace-in var(--motion-fast) ease-out; }
+.case-status-tabs button,.student-sections button { transition:background-color var(--motion-fast) ease,color var(--motion-fast) ease,border-color var(--motion-fast) ease; }
+.toast.toast-closing { animation:notification-leave 160ms ease-in both; }
+@keyframes notification-leave { to { opacity:0;transform:translateX(10px); } }
+/* Only newly revealed surfaces animate; polling does not replay row entrances. */
+.case-review-layout [role=tabpanel]:not([hidden]),
+.report-validity-fields,.incident-custom-dates,.report-output,
+.overview-bars,.overview-coverage-body { animation:workspace-in 180ms ease-out; }
+.skeleton-content { transition:opacity var(--motion-fast) ease-out; }
+.main-shell .button:not(:disabled):active,.app-modal .button:not(:disabled):active { transform:scale(.98); }
+.main-shell .button,.app-modal .button { transition:transform 120ms ease-out; }
+@media print {
+  *,*::before,*::after { animation:none!important;transition:none!important; }
+}
+@keyframes workspace-in { from { opacity:0; } to { opacity:1; } }
+@keyframes workspace-out { from { opacity:1; } to { opacity:0; } }
+@keyframes step-in-right { from { opacity:0; transform:translateX(12px); } to { opacity:1; transform:none; } }
+@keyframes step-out-left { from { opacity:1; transform:none; } to { opacity:0; transform:translateX(-12px); } }
+@keyframes step-in-left { from { opacity:0; transform:translateX(-12px); } to { opacity:1; transform:none; } }
+@keyframes step-out-right { from { opacity:1; transform:none; } to { opacity:0; transform:translateX(12px); } }
+@media(prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) { animation:none!important; }
+  .profile-tab-content,.tutorial-panel,.help-topics details::details-content,.registration-details::details-content { animation:none!important; transition:none!important; }
+}

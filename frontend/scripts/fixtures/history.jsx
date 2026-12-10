@@ -1,0 +1,12 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import StudentCases from '../../src/features/violations/StudentCases';
+import CaseHistory from '../../src/features/violations/CaseHistory';
+import '../../src/app/styles.css';
+import '../../src/app/loading.css';
+import '../../src/app/access.css';
+import '../../src/app/polish.css';
+import '../../src/features/violations/violations.css';
+import '../../src/features/violations/incident-workspace.css';
+import '../../src/features/violations/case-workspace.css';
+createRoot(document.getElementById('root')).render(<main style={{maxWidth:760,padding:20}}>{location.search.includes('timeline')?<CaseHistory id="fixture" canWrite onDirty={()=>{}} onBusy={()=>{}}/>:<StudentCases studentId="fixture" onOpen={id=>window.selectedCase=id}/>}</main>);

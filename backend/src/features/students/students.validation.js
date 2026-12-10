@@ -1,9 +1,9 @@
 const { ApiError } = require("../../shared/middleware/error-handler");
 const { validateProfile, profileName } = require('./profile.validation');
-const studentView = (row) => ({ id: row.id, studentNo: row.student_no, name: row.full_name, course: row.course, year: row.year_level, section: row.section, uid: row.rfid_uid || '', active: row.active, initials: row.full_name.split(/\s+/).slice(0,2).map((part) => part[0]).join(''), photo: row.has_photo ? '/api/students/' + row.id + '/photo' : '' });
+const studentView = (row) => ({ id: row.id, studentNo: row.student_no, name: row.full_name, nameParts: row.nameParts || null, course: row.course, year: row.year_level, section: row.section, major: row.major || '', classification: row.classification || '', uid: row.rfid_uid || '', active: row.active, initials: row.full_name.split(/\s+/).slice(0,2).map((part) => part[0]).join(''), photo: row.has_photo ? '/api/students/' + row.id + '/photo' : '' });
 function validateStudent(body) {
   const limits = { studentNo: 50, name: 120, course: 120, year: 30, section: 40, uid: 20 };
-  if (!body || Object.keys(body).some((key) => ![...Object.keys(limits), 'active', 'profile'].includes(key))) throw new ApiError(422, 'INVALID_STUDENT', 'Invalid student fields.');
+  if (!body || Object.keys(body).some((key) => ![...Object.keys(limits), 'active', 'profile','major','classification'].includes(key))) throw new ApiError(422, 'INVALID_STUDENT', 'Invalid student fields.');
   const profile = body.profile === undefined ? undefined : validateProfile(body.profile);
   const result = {};
   for (const [key, max] of Object.entries(limits)) {
@@ -16,6 +16,11 @@ function validateStudent(body) {
     result[key] = value.trim();
   }
   result.uid = result.uid.toUpperCase();
+  for (const key of ['major','classification']) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== 'string' || body[key].trim().length > (key === 'major' ? 120 : 20) || (key === 'classification' && !['','Regular','Irregular','New'].includes(body[key]))) throw new ApiError(422,'INVALID_STUDENT','Choose a valid '+key+'.');
+    result[key] = body[key].trim();
+  }
   if (result.uid && !/^(?:[A-F0-9]{8}|[A-F0-9]{14}|[A-F0-9]{20})$/.test(result.uid)) {
     const error = new ApiError(422, 'INVALID_UID', 'RFID UID must contain 8, 14 or 20 hexadecimal characters.');
     error.fields = { uid: error.message }; throw error;

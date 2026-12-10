@@ -1,0 +1,11 @@
+.tutorial-target { outline:3px solid var(--accent)!important; outline-offset:4px; }
+.tutorial-panel { position:fixed; z-index:1000; width:320px; max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; padding:16px; background:var(--surface,#fff); color:inherit; border:1px solid var(--border); border-left:4px solid var(--accent); border-radius:6px; box-shadow:0 6px 24px #0002; box-sizing:border-box; }
+.tutorial-panel h2 { font-size:17px; margin:8px 0; letter-spacing:0; }
+.tutorial-panel p { font-size:14px; line-height:1.6; margin:10px 0; }
+.tutorial-panel small { display:block; font-size:12px; line-height:1.5; }
+.tutorial-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.tutorial-panel .button { min-height:40px; }
+.tutorial-cancel { width:100%; margin-bottom:10px; }
+.tutorial-hint { color:var(--muted); }
+.tutorial-panel:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media(prefers-reduced-motion:reduce){.tutorial-panel,.tutorial-target { transition:none!important; scroll-behavior:auto!important; }}

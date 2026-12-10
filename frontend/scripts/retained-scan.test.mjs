@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {emptyScan,retainedScan} from '../src/features/guard/useRetainedScan.js';
+const a={id:'a',receivedAt:'2026-11-10T01:00:00Z',person:{id:'student-a'}},b={id:'b',receivedAt:'2026-11-10T01:00:01Z',person:{id:'student-b'}};
+let state=retainedScan(emptyScan,{scan:a});
+assert.equal(state.scan,a);
+assert.equal(retainedScan(state,{scan:null}),state);
+state=retainedScan(state,{type:'clear'});
+assert.equal(retainedScan(state,{scan:a}).scan,null);
+state=retainedScan(state,{scan:b});
+assert.equal(state.scan,b);
+assert.equal(retainedScan(state,{scan:a}).scan,b);
+assert.equal(retainedScan(state,{scan:{...a,id:'invalid',receivedAt:'bad'}}),state);
+console.log('PASS: retention, clear, duplicate suppression, newer scan and stale-event protection.');

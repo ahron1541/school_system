@@ -18,7 +18,7 @@ function StagedPhoto({ student, disabled, file, onFile }) {
   function choose(event) {
     const next = event.target.files[0]; setError('');
     if (!next) return;
-    if (!['image/jpeg','image/png','image/webp'].includes(next.type) || next.size > 2 * 1024 * 1024) { setError('Choose a JPG, PNG or WebP photo up to 2 MB.'); event.target.value = ''; return; }
+    if (!['image/jpeg','image/png','image/webp'].includes(next.type) || !next.size || next.size > 2 * 1024 * 1024) { setError('Choose a JPG, PNG or WebP photo up to 2 MB.'); event.target.value = ''; return; }
     onFile(next);
   }
   return <div className="profile-photo-field"><Photo src={preview || student.photo} fallback={student.initials || 'No photo'} alt="Student picture preview" /><div><label htmlFor="profile-picture">Student picture <small className="optional-label">(optional)</small></label><input ref={input} id="profile-picture" aria-label="Student picture" type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={choose} /><p className="muted photo-requirements">JPG, PNG or WebP / Up to 2 MB</p>{file && <button type="button" className="button" disabled={disabled} onClick={() => { onFile(null); input.current.value = ''; }}>Remove selection</button>}{error && <p role="alert" className="field-error">{error}</p>}</div></div>;

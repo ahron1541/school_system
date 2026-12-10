@@ -1,0 +1,11 @@
+.help-topics details { border-bottom:1px solid var(--border); padding:16px 0; }
+.help-topics summary { cursor:pointer; font-weight:600; padding:6px 0; }
+.help-topics summary:focus-visible { outline:2px solid var(--accent); outline-offset:4px; }
+.help-topics p { line-height:1.7; max-width:75ch; }
+.tutorial-loading { position:fixed; bottom:16px; right:16px; z-index:1000; padding:16px; background:var(--surface,#fff); border:1px solid var(--border); }
+@media(max-width:600px){
+  .topbar .breadcrumb>span,.topbar .breadcrumb>svg { display:none; }
+  .topbar .breadcrumb { min-width:0; }
+  .topbar .breadcrumb strong { font-size:12px; overflow-wrap:normal; }
+  .topbar-actions { flex-shrink:0; }
+}

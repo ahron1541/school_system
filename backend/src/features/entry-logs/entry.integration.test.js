@@ -18,7 +18,7 @@ test('scan simulator validates inputs and preserves explicitly supplied retry ID
   }
 });
 
-test('persistent scan API: concurrent taps, retries, restart, validation and database failure', async (t) => {
+test('legacy writes fail closed; full history, pagination, totals and snapshot CSV exceed 1000 rows', async (t) => {
   assert.ok(process.env.DATABASE_URL, 'Configure DATABASE_URL and start the local database for integration tests.');
   const schema = 'test_entry_' + randomUUID().replaceAll('-', '');
   const admin = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2500 });
@@ -60,65 +60,48 @@ test('persistent scan API: concurrent taps, retries, restart, validation and dat
     return (await db.query('SELECT (SELECT count(*)::int FROM entry_logs) AS entries,(SELECT count(*)::int FROM scan_events) AS scans,(SELECT count(*)::int FROM sync_outbox) AS changes')).rows[0];
   }
   await start();
-  const scan = scanArguments(['abcdef01', '--event-id', 'tap-one'], config.deviceId);
-  assert.equal((await request(scan, '')).status, 401);
-  assert.equal((await request({ ...scan, deviceId: 'other' })).status, 403);
-  for (const body of [{}, { ...scan, uid: 'NOTHEX' }, { ...scan, deviceId: undefined }, { ...scan, eventId: undefined }, { ...scan, timestamp: new Date().toISOString() }]) {
-    assert.equal((await request(body)).status, 422);
-  }
-  assert.equal((await request({ ...scan, uid: 'A'.repeat(2200) })).status, 413);
-  assert.deepEqual(await counts(), { entries: 0, scans: 0, changes: 0 });
-
-  // These are actual HTTP requests to the real transactional PostgreSQL path.
-  const concurrent = await Promise.all(Array.from({ length: 6 }, () => sendScan(config, scan)));
-  assert.equal(concurrent.filter((r) => r.httpStatus === 201).length, 1);
-  assert.equal(concurrent.filter((r) => r.result.data.duplicate).length, 5);
-  assert.ok(concurrent.every((r) => r.result.data.type === 'IN'));
-  assert.deepEqual(await counts(), { entries: 1, scans: 1, changes: 1 });
-  const burst = await Promise.all(Array.from({ length: 5 }, (_, i) => sendScan(config, { ...scan, eventId: 'burst-' + i })));
-  assert.ok(burst.every((r) => r.result.data.status === 'ignored'));
-  assert.deepEqual(await counts(), { entries: 1, scans: 6, changes: 1 });
-  assert.equal((await request({ ...scan, uid: 'FFFFFFFF' })).status, 409);
-
-  await new Promise((resolve) => server.close(resolve));
-  await start();
-  const replay = await sendScan(config, scan);
-  assert.equal(replay.httpStatus, 200);
-  assert.equal(replay.result.data.duplicate, true);
-  assert.equal(replay.result.data.receivedAt, concurrent[0].result.data.receivedAt);
-  assert.deepEqual(await counts(), { entries: 1, scans: 6, changes: 1 });
-
-  const previous = new Date(Date.now() - 11000);
-  await db.query('UPDATE entry_logs SET scanned_at=$1 WHERE student_id=$2', [previous, studentId]);
-  const next = await sendScan(config, { ...scan, eventId: 'next-tap' });
-  const day = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(date);
-  assert.equal(next.result.data.type, day(previous) === day(new Date(next.result.data.receivedAt)) ? 'OUT' : 'IN');
-  assert.equal((await counts()).entries, 2);
-  await db.query('UPDATE students SET active=false WHERE id=$1', [studentId]);
-  assert.equal((await sendScan(config, { ...scan, eventId: 'inactive' })).result.data.status, 'blocked');
-  assert.equal((await sendScan(config, { ...scan, uid: 'FFFFFFFF', eventId: 'unknown' })).result.data.status, 'unknown');
-  assert.equal((await counts()).entries, 2);
-
-  const beforeFailure = await counts();
-  await new Promise((resolve) => server.close(resolve));
-  const unavailableUrl = new URL(url); unavailableUrl.port = '1';
-  const unavailable = createDatabase(unavailableUrl.toString());
-  try {
-    await start(unavailable);
-    const failure = await sendScan(config, { ...scan, eventId: 'retry-after-outage' });
-    assert.equal(failure.httpStatus, 503);
-    assert.equal(failure.result.error.code, 'DATABASE_UNAVAILABLE');
-    assert.ok(!JSON.stringify(failure.result).includes('postgresql://'));
-    assert.deepEqual(await counts(), beforeFailure);
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-    await unavailable.close();
-  }
-  await start();
-  const recovered = await sendScan(config, { ...scan, eventId: 'retry-after-outage' });
-  assert.equal(recovered.httpStatus, 201);
-  assert.equal(recovered.result.data.duplicate, false);
-  assert.equal(recovered.result.data.status, 'blocked');
-  await new Promise((resolve) => server.close(resolve));
-  await assert.rejects(sendScan(config, { ...scan, eventId: 'server-unavailable' }));
+  const scan=scanArguments(['ABCDEF01'],config.deviceId);
+  assert.equal((await request(scan,'')).status,401);
+  assert.equal((await request(scan)).status,503,'Legacy service must fail closed');
+  assert.deepEqual(await counts(),{entries:0,scans:0,changes:0});
+  const {createHistoryService,csvCell}=require('./history.service');
+  const history=createHistoryService(db);
+  // Dedicated historical fixture, never production data.
+  const fixtureDate='2030-01-02';
+  await db.query(`WITH scans AS (
+    INSERT INTO scan_events(id,device_id,event_id,uid,result,received_at,student_id)
+    SELECT gen_random_uuid(),'gate-01','history-'||n,'ABCDEF01','{}'::jsonb,
+      '2030-01-02T00:00:00Z'::timestamptz+n*interval '1 second',$1
+    FROM generate_series(1,1105) n RETURNING id,received_at
+  ) INSERT INTO entry_logs(id,student_id,scan_id,device_id,direction,scanned_at)
+    SELECT gen_random_uuid(),$1,id,'gate-01','IN',received_at FROM scans`,[studentId]);
+  const historicalId=randomUUID();
+  await db.query("INSERT INTO scan_events(id,device_id,event_id,uid,result,received_at,student_id) VALUES($1,'gate-01','historical-exit','ABCDEF01','{}','2030-01-02T08:00:00Z',$2)",[historicalId,studentId]);
+  await db.query("INSERT INTO entry_logs(id,student_id,scan_id,device_id,direction,scanned_at) VALUES($1,$2,$3,'gate-01','OUT','2030-01-02T08:00:00Z')",[randomUUID(),studentId,historicalId]);
+  const summary=await history.summary({date:fixtureDate});
+  assert.equal(summary.entries,1105);assert.equal(summary.uniqueStudents,1);assert.equal(summary.historicalExits,1);
+  assert.equal(summary.bins.reduce((a,b)=>a+b,0),1105);
+  const first=await history.page({date:fixtureDate});
+  assert.equal(first.total,1106);assert.equal(first.items.length,25);assert.equal(first.items[0].direction,'OUT');
+  const second=await history.page({date:fixtureDate,page:'2'});
+  assert.ok(second.items.every(row=>!first.items.some(item=>item.id===row.id)));
+  assert.equal((await history.page({date:fixtureDate,direction:'OUT'})).total,1);
+  assert.equal((await history.page({date:fixtureDate,search:'Scan Test',studentId})).total,1106);
+  assert.equal((await history.page({date:fixtureDate,search:'missing'})).total,0);
+  for(const query of [{date:'2026-02-30'},{date:fixtureDate,limit:101},{date:fixtureDate,direction:'EXIT'},{date:fixtureDate,page:0}])
+    await assert.rejects(history.page(query),error=>error.status===422||error.statusCode===422);
+  let csv='',insertedDuringExport=false;await history.exportCsv({date:fixtureDate},async chunk=>{
+    csv+=chunk;
+    if(!insertedDuringExport){
+      insertedDuringExport=true;
+      const scanId=randomUUID();
+      await db.query("INSERT INTO scan_events(id,device_id,event_id,uid,result,received_at,student_id) VALUES($1,'gate-01','during-export','ABCDEF01','{}','2030-01-02T09:00:00Z',$2)",[scanId,studentId]);
+      await db.query("INSERT INTO entry_logs(id,student_id,scan_id,device_id,direction,scanned_at) VALUES($1,$2,$3,'gate-01','IN','2030-01-02T09:00:00Z')",[randomUUID(),studentId,scanId]);
+    }
+  });
+  assert.equal(csv.trim().split('\r\n').length,1107);
+  assert.equal((await history.summary({date:fixtureDate})).entries,1106,'Concurrent insert is visible after export, not inside its snapshot');
+  assert.match(csv,/"EXIT"/);assert.ok(!csv.includes('ABCDEF01'));
+  for(const value of ['=SUM(A1)','+test','-test','@test','  =test'])assert.ok(csvCell(value).startsWith('"\''));
+  assert.equal((await db.query("SELECT count(*)::int n FROM entry_logs WHERE direction='OUT'")).rows[0].n,1);
 });

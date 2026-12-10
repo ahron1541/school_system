@@ -1,0 +1,31 @@
+import {chromium,expect} from '@playwright/test';
+import {readFile,mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {parseEnv} from 'node:util';
+const require=createRequire(new URL('../../backend/package.json',import.meta.url));
+const {Client}=require('pg'),bcrypt=require('bcryptjs');
+const env=parseEnv(await readFile(new URL('../../backend/.env',import.meta.url),'utf8'));
+const credentials=await readFile(new URL('../../.local/initial-accounts.md',import.meta.url),'utf8');
+const match=credentials.match(/Username: discipline\r?\nPassword: ([^\r\n]+)/);
+if(!match)throw Error('Local officer credentials unavailable; sign in manually.');
+const db=new Client({connectionString:env.DATABASE_URL});let browser;
+try{
+  await db.connect();
+  const user=(await db.query("SELECT password_hash FROM users WHERE username='discipline' AND active=true")).rows[0];
+  if(!user||!await bcrypt.compare(match[1],user.password_hash))throw Error('Stored initial password has changed; manual sign-in is required.');
+  browser=await chromium.launch({channel:'msedge',headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  await page.goto('http://127.0.0.1:5173');
+  await page.getByLabel('Username',{exact:true}).fill('discipline');
+  await page.getByLabel('Password',{exact:true}).fill(match[1]);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await page.getByRole('link',{name:/^(Report Violation|Incident Reports)$/,exact:true}).click();
+  await expect(page.getByRole('button',{name:/^Reported /})).toBeVisible();
+  await page.getByRole('button',{name:/View violation for/}).first().click();
+  const panel=page.getByRole('region',{name:'Disciplinary workflow'});
+  await expect(panel).toBeVisible();
+  await expect(panel.getByLabel('Judgment',{exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Student reported to office',exact:true})).toBeVisible();
+  await mkdir('artifacts',{recursive:true});await page.screenshot({path:'artifacts/disciplinary-live.png'});
+  console.log('PASS: running app on port 5173 shows Reported tab, officer judgments and office-visit action. No case decisions changed.');
+}finally{if(browser)await browser.close();await db.end();}

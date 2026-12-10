@@ -22,11 +22,14 @@ test('guard post: real photos, restricted live display, reporting, expiry and fa
   const password = randomBytes(20).toString('hex');
   for (const role of ['ADMIN','GUARD','REGISTRAR','DISCIPLINE']) await db.query('INSERT INTO users(id,username,full_name,password_hash,role) VALUES($1,$2,$3,$4,$5)', [randomUUID(), role.toLowerCase(), role, await bcrypt.hash(password, 4), role]);
   const key = randomBytes(32).toString('hex');
-  const config = { deviceId: 'gate-01', deviceKey: key, databaseUrl: url.toString(), appOrigins: ['http://127.0.0.1:5173'] };
+  const config = { gateEnabled:true,schoolSessionStart:'00:00',schoolSessionEnd:'23:59',deviceId: 'gate-01', deviceKey: key, databaseUrl: url.toString(), appOrigins: ['http://127.0.0.1:5173'] };
+  await db.query("INSERT INTO semesters(id,name,active,created_by) SELECT $1,'Guard test semester',true,id FROM users WHERE role='ADMIN'",[randomUUID()]);
   server = createApp(config, { db, log: () => {} }).listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
   async function request(route, method = 'GET', body, session, type) {
-    const response = await fetch(base + route, { method, headers: { Origin: config.appOrigins[0], ...(body !== undefined ? { 'Content-Type': type || 'application/json' } : {}), ...(session ? { Cookie: session.cookie, 'X-CSRF-Token': session.csrf } : {}), 'X-Device-Key': key }, body: body === undefined ? undefined : type ? body : JSON.stringify(body) });
+    const stamp=String(Date.now()),raw=body===undefined?undefined:type?body:JSON.stringify(body);
+    const signed=route==='/entry-logs/scan'?{'X-Device-ID':config.deviceId,'X-Timestamp':stamp,'X-Signature':require('../gate/device-security').sign(key,method,'/api'+route,stamp,raw)}:{};
+    const response = await fetch(base + route, { method, headers: { Origin: config.appOrigins[0], ...(body !== undefined ? { 'Content-Type': type || 'application/json' } : {}), ...(session ? { Cookie: session.cookie, 'X-CSRF-Token': session.csrf } : {}), 'X-Device-Key': key,...signed }, body: body === undefined ? undefined : type ? body : JSON.stringify(body) });
     const data = response.headers.get('content-type')?.startsWith('image/') ? Buffer.from(await response.arrayBuffer()) : await response.json();
     return { status: response.status, body: data, cookie: response.headers.get('set-cookie') };
   }
@@ -52,7 +55,7 @@ test('guard post: real photos, restricted live display, reporting, expiry and fa
   assert.equal((await request('/violations', 'POST', incident, guard)).status, 200);
   assert.equal((await request('/violations', 'POST', { ...incident, description: 'Changed description' }, guard)).status, 409);
   assert.equal((await request('/violations/' + reported.body.data.id + '/clear', 'PATCH', {}, guard)).status, 403);
-  const scan = { uid: 'ABCDEF01', deviceId: 'gate-01', eventId: randomUUID() };
+  const scan = { uid: 'ABCDEF01', deviceId: 'gate-01', eventId: randomUUID(),occurredAt:new Date().toISOString(),scanMode:'ENTRY_ONLY_V1' };
   assert.equal((await request('/entry-logs/scan', 'POST', scan)).body.data.status, 'alert');
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
   assert.equal((await request('/entry-logs?date=' + date, 'GET', undefined, guard)).body.data[0].person.photo, `/api/students/${student.id}/photo`, 'activity returns the stored photo reference');
@@ -63,9 +66,9 @@ test('guard post: real photos, restricted live display, reporting, expiry and fa
   assert.equal(dashboard.scan.person.id, student.id); assert.equal(dashboard.totals.entries, 1); assert.equal(dashboard.totals.alerts, 1);
   assert.equal(dashboard.device.connection, 'online');
   const display = (await request('/guard/display', 'GET', undefined, guard)).body.data;
-  assert.equal(display.scan.indicator, 'red'); assert.deepEqual(Object.keys(display.scan.person).sort(), ['active','course','name','photo']);
+  assert.equal(display.scan.indicator, 'orange'); assert.deepEqual(Object.keys(display.scan.person).sort(), ['active','course','name','photo']);
   assert.equal(display.scan.person.name,'Guard');assert.equal(display.scan.person.course,'IT');assert.equal(display.scan.person.active,true);
-  assert.deepEqual(Object.keys(display.scan).sort(),['expiresAt','id','indicator','person']);
+  assert.deepEqual(Object.keys(display.scan).sort(),['expiresAt','id','indicator','message','person','receivedAt','result']);
   assert.ok(!JSON.stringify(display).includes('Guard Test Student'));
   await db.query('INSERT INTO student_profiles(student_id,data) VALUES($1,$2)',[student.id,{givenName:'Maria Sofia',lastName:'Private Surname'}]);
   const namedDisplay=(await request('/guard/display','GET',undefined,guard)).body.data;
@@ -75,7 +78,7 @@ test('guard post: real photos, restricted live display, reporting, expiry and fa
   await request('/entry-logs/scan', 'POST', scan);
   assert.equal((await request('/guard/dashboard', 'GET', undefined, guard)).body.data.scan.id, firstId);
   await request('/entry-logs/scan', 'POST', { ...scan, eventId: randomUUID() });
-  assert.equal((await request('/guard/display', 'GET', undefined, guard)).body.data.scan.indicator, 'red');
+  assert.equal((await request('/guard/display', 'GET', undefined, guard)).body.data.scan.indicator, 'neutral');
   await request('/entry-logs/scan', 'POST', { ...scan, uid: 'FFFFFFFF', eventId: randomUUID() });
   assert.equal((await request('/guard/display', 'GET', undefined, guard)).body.data.scan.person, null);
   await db.query('UPDATE students SET active=false WHERE id=$1', [student.id]);

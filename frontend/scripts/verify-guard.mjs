@@ -41,7 +41,7 @@ try {
     await db.query('INSERT INTO users(id,username,full_name,password_hash,role) VALUES($1,$2,$3,$4,$5)', [id,'test_' + role.toLowerCase() + '_' + suffix,'Browser Test ' + role,await bcrypt.hash(password,4),role]);
   }
   await login('ADMIN');
-  await page.getByRole('navigation').getByRole('link', { name: 'Students', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link',{name:/^(Student List|Student Records)$/, exact: true }).click();
   await page.getByRole('button', { name: 'Register student', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Student number *', { exact: true }).fill(studentNo);
@@ -119,8 +119,8 @@ try {
   const broadRequests = [];
   page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/entry-logs') broadRequests.push(request.url()); });
   await login('DISCIPLINE');
-  await expect(page.getByRole('heading', { name: 'Violations', exact: true })).toBeVisible();
-  assert.equal(await page.getByRole('link', { name: 'Gate activity', exact: true }).count(), 0);
+  await expect(page.getByRole('heading',{name:/^(Report Violation|Incident Reports)$/, exact: true })).toBeVisible();
+  assert.equal(await page.getByRole('link', { name:'Gate Activity Logs', exact: true }).count(), 0);
   await page.getByRole('combobox', { name:'Student',exact:true }).selectOption(studentId);
   await page.getByLabel('Description', { exact:true }).fill('Officer browser verification incident');
   await page.getByRole('button', { name:'Record violation',exact:true }).click();
@@ -129,7 +129,7 @@ try {
   assert.equal(officerReport.length,1); assert.equal(officerReport[0].role,'DISCIPLINE');
   assert.equal((await context.request.get(base+'/api/entry-logs?date=2026-09-22')).status(), 403);
   await page.goto(base+'/#activity');
-  await expect(page.getByRole('heading', { name: 'Violations', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading',{name:/^(Report Violation|Incident Reports)$/, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Review gate records', exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: 'Case gate records', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Case gate records', exact: true }).locator('tbody tr')).toHaveCount(2);
@@ -138,7 +138,7 @@ try {
   await expect(page.getByText('No gate records for this student on the selected date.', { exact: true })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.setViewportSize({ width:1440,height:1000 });
-  await page.getByRole('link', { name:'Students',exact:true }).click();
+  await page.getByRole('link',{name:/^(Student List|Student Records)$/,exact:true }).click();
   await page.locator('.person-button').filter({ hasText:'Guard Browser Verification' }).click();
   assert.equal(await page.getByRole('heading', { name:'Recent gate activity',exact:true }).count(), 0);
   assert.equal(broadRequests.length, 0, 'discipline workspace never requests the global gate feed');

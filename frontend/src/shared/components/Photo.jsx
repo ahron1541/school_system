@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import {subscribePhotos,versionedPhoto} from '../lib/photoVersion';
 import { Skeleton } from './Loading';
 
 function ImageState({ src, alt, fallback, className }) {
@@ -10,11 +11,12 @@ function ImageState({ src, alt, fallback, className }) {
   }, [state]);
   return <span className={'photo-frame ' + className} aria-busy={state === 'loading' || undefined}>
     {state === 'loading' && <Skeleton className="photo-skeleton" />}
-    {state !== 'failed' && <img src={src} alt={alt} className={state === 'loading' ? 'photo-pending' : 'photo-ready'} onLoad={() => setState('ready')} onError={() => setState('failed')} />}
+    {src && <img src={src} alt={alt} style={state==='failed'?{display:'none'}:undefined} className={state !== 'ready' ? 'photo-pending' : 'photo-ready'} onLoad={() => setState('ready')} onError={() => setState('failed')} />}
     {state === 'failed' && <span className="photo-fallback">{fallback}</span>}
   </span>;
 }
 
 export default function Photo({ src, alt = '', fallback, className = '' }) {
-  return <ImageState key={src || 'missing'} src={src} alt={alt} fallback={fallback} className={className} />;
+  const current=useSyncExternalStore(subscribePhotos,()=>versionedPhoto(src),()=>src);
+  return <ImageState key={current || 'missing'} src={current} alt={alt} fallback={fallback} className={className} />;
 }

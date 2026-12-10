@@ -28,13 +28,16 @@ test('real PostgreSQL: authentication, roles, sessions, records and scan persist
   for (const name of (await readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) await db.query(await readFile(path.join(migrations, name), 'utf8'));
   const password = randomBytes(18).toString('base64url');
   for (const role of ['ADMIN','GUARD','REGISTRAR','DISCIPLINE']) await db.query('INSERT INTO users(id,username,full_name,password_hash,role) VALUES($1,$2,$3,$4,$5)', [randomUUID(), role.toLowerCase(), role, await bcrypt.hash(password,12), role]);
+  await db.query("INSERT INTO semesters(id,name,active,created_by) SELECT $1,'Auth test semester',true,id FROM users WHERE role='ADMIN'",[randomUUID()]);
   const key = randomBytes(32).toString('hex');
-  const config = { deviceId: 'gate-01', deviceKey: key, databaseUrl: url.toString(), appOrigins: ['http://127.0.0.1:5173'] };
+  const config = {gateEnabled:true,schoolSessionStart:'00:00',schoolSessionEnd:'23:59', deviceId: 'gate-01', deviceKey: key, databaseUrl: url.toString(), appOrigins: ['http://127.0.0.1:5173'] };
   server = createApp(config,{ db, log: () => {} }).listen(0,'127.0.0.1');
   await once(server,'listening');
   let base = 'http://127.0.0.1:' + server.address().port + '/api';
   async function request(route, { method='GET', body, session, csrf=true, origin='http://127.0.0.1:5173', device=false } = {}) {
-    const response = await fetch(base + route,{ method, headers: { Origin: origin, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(session ? { Cookie: session.cookie, ...(csrf ? { 'X-CSRF-Token': session.csrf } : {}) } : {}), ...(device ? { 'X-Device-Key': key } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const stamp=String(Date.now());
+    const signed=device?{'X-Device-ID':config.deviceId,'X-Timestamp':stamp,'X-Signature':require('../gate/device-security').sign(key,method,'/api'+route,stamp,JSON.stringify(body))}:{};
+    const response = await fetch(base + route,{ method, headers: { Origin: origin, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(session ? { Cookie: session.cookie, ...(csrf ? { 'X-CSRF-Token': session.csrf } : {}) } : {}), ...signed }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: response.status, cookie: response.headers.get('set-cookie'), body: await response.json() };
   }
   async function login(username, remember=false, pass=password) {
@@ -62,13 +65,13 @@ test('real PostgreSQL: authentication, roles, sessions, records and scan persist
   assert.equal((await request('/students',{method:'POST',body:student,session:regular})).status,409);
   const guard = await login('guard');
   assert.equal((await request('/students',{method:'POST',body:{...student,studentNo:'OTHER'},session:guard})).status,403);
-  const scan = {uid:student.uid,deviceId:'gate-01',eventId:'one'};
+  const scan = {uid:student.uid,deviceId:'gate-01',eventId:randomUUID(),scanMode:'ENTRY_ONLY_V1',occurredAt:new Date().toISOString()};
   const accepted = await request('/entry-logs/scan',{method:'POST',body:scan,device:true});
   assert.equal(accepted.status,201); assert.equal(accepted.body.data.type,'IN');
   assert.equal((await request('/entry-logs/scan',{method:'POST',body:scan,device:true})).body.data.duplicate,true);
-  assert.equal((await request('/entry-logs/scan',{method:'POST',body:{...scan,eventId:'second'},device:true})).body.data.status,'ignored');
+  assert.equal((await request('/entry-logs/scan',{method:'POST',body:{...scan,eventId:randomUUID()},device:true})).body.data.status,'ignored');
   assert.equal((await request('/entry-logs/scan',{method:'POST',body:{...scan,uid:'FFFFFFFF'},device:true})).status,409);
-  assert.equal((await request('/entry-logs/scan',{method:'POST',body:{...scan,uid:'FFFFFFFF',eventId:'unknown'},device:true})).body.data.status,'unknown');
+  assert.equal((await request('/entry-logs/scan',{method:'POST',body:{...scan,uid:'FFFFFFFF',eventId:randomUUID()},device:true})).body.data.status,'unknown');
   assert.equal(Number((await db.query('SELECT count(*) FROM entry_logs')).rows[0].count),1);
   const date = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila'}).format(new Date());
   assert.equal((await request('/entry-logs?date='+date,{session:guard})).body.data.length,1);
@@ -94,7 +97,7 @@ test('real PostgreSQL: authentication, roles, sessions, records and scan persist
   for (const session of [guard,regular]) assert.equal((await request(casePath,{session})).status,403);
   const otherStudent = await request('/students',{method:'POST',body:{...student,studentNo:'TEST-002',uid:'AB010204'},session:regular});
   assert.equal(otherStudent.status,201);
-  await request('/entry-logs/scan',{method:'POST',body:{...scan,uid:'AB010204',eventId:'other-student'},device:true});
+  await request('/entry-logs/scan',{method:'POST',body:{...scan,uid:'AB010204',eventId:randomUUID()},device:true});
   const caseRecords = await request(casePath,{session:discipline});
   assert.equal(caseRecords.status,200);
   assert.equal(caseRecords.body.data.student.studentNo,'TEST-001');

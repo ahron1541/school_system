@@ -1,0 +1,37 @@
+import {chromium,expect} from '@playwright/test';
+import {createServer} from 'vite';
+import {mkdir} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const server=await createServer({server:{host:'127.0.0.1',port:0,open:false}});
+await server.listen();let browser;
+try{
+  browser=await chromium.launch({channel:'msedge',headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{window.transitions=0;const original=document.startViewTransition?.bind(document);if(original)document.startViewTransition=(...args)=>{window.transitions++;return original(...args);};});
+  await page.route('**/api/**',route=>route.fulfill({json:{success:true,data:{user:{id:'mock-guard',role:'GUARD',fullName:'Test Guard',username:'guard',mustChangePassword:false},csrfToken:'mock-token'}}}));
+  await page.goto(server.resolvedUrls.local[0]+'#account');
+  const sidebar=page.locator('.sidebar'),collapse=page.getByRole('button',{name:'Collapse sidebar',exact:true});
+  await expect(collapse).toBeVisible();
+  const expanded=await sidebar.evaluate(node=>node.getBoundingClientRect().width);
+  const transitions=await page.evaluate(()=>window.transitions);
+  await collapse.click();
+  await expect.poll(()=>sidebar.evaluate(node=>Math.round(node.getBoundingClientRect().width))).toBe(76);
+  assert.equal(await page.evaluate(()=>window.transitions),transitions,'Sidebar must not use page cross-fades');
+  await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
+  await expect.poll(()=>sidebar.evaluate(node=>Math.round(node.getBoundingClientRect().width))).toBe(expanded);
+  await mkdir('../output/sidebar-motion',{recursive:true});
+  await page.screenshot({path:'../output/sidebar-motion/desktop.png'});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+  await expect.poll(()=>sidebar.evaluate(node=>Math.round(node.getBoundingClientRect().x))).toBe(0);
+  await page.screenshot({path:'../output/sidebar-motion/mobile-drawer.png'});
+  await page.keyboard.press('Escape');
+  await expect(sidebar).toBeHidden();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+  assert.equal(await sidebar.evaluate(node=>getComputedStyle(node).transitionDuration),'0s');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errors,[]);
+  console.log('PASS: desktop collapse/expand, no page fade, mobile drawer, Escape, reduced motion and overflow.');
+}finally{await browser?.close();await server.close();}

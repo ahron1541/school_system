@@ -1,0 +1,9 @@
+.activity-log-note { color:var(--muted);font-size:13px;line-height:1.6;margin-bottom:20px; }
+.activity-log-filters { display:flex;flex-wrap:wrap;align-items:end;gap:16px;margin-bottom:20px; }
+.activity-log label { display:flex;flex-direction:column;gap:6px;font-size:14px;min-width:0; }
+.activity-log input,.activity-log select { min-height:40px;max-width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:inherit;font:inherit; }
+.activity-log td { overflow-wrap:anywhere;white-space:normal; }
+.activity-log-pagination,.activity-log-pagination>div { display:flex;align-items:center;flex-wrap:wrap;gap:12px; }
+.activity-log-pagination { justify-content:space-between;padding:20px 0;font-size:13px; }
+.activity-log-pagination label { flex-direction:row;align-items:center; }
+@media(max-width:600px){.activity-log-filters>label{width:100%}.activity-log-filters select{width:100%}}

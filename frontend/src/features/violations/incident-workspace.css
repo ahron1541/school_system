@@ -1,0 +1,69 @@
+.incident-workspace{container-type:inline-size;--case-muted:#52615a}
+[data-theme=dark] .incident-workspace{--case-muted:#b8c5be}
+.incident-workspace .page-heading{margin-bottom:20px}
+.incident-workspace .heading-actions .button{min-height:44px;font-size:13px}
+.incident-workspace .case-status-tabs{margin:20px 0 16px;display:flex;flex-wrap:wrap;gap:6px}
+.incident-workspace .case-status-tabs button{font-size:14px;min-height:44px}
+.incident-workspace .case-status-tabs button span:not(.moving-tab-line){background:var(--soft);color:inherit;font-size:11px;padding:2px 6px;border-radius:4px}
+.incident-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;margin:16px 0}
+.incident-toolbar .scoped-search{max-width:none}
+.incident-toolbar .scoped-search>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.incident-toolbar>.button{min-height:44px;gap:8px}
+.incident-toolbar .resource-feedback,.incident-toolbar .refresh-line{padding:0;margin:0}
+.incident-toolbar .resource-feedback:has(.notice-error){grid-column:1/-1}
+.incident-filter-count{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:#226650;color:white;font-size:12px}
+.incident-workspace .active-filters{align-items:center;margin:12px 0 20px}
+.incident-workspace .filter-token{border-radius:20px;min-height:44px;font-size:12px}
+.incident-workspace .filter-token{background:#e3f0e9;color:#20543d}
+[data-theme=dark] .incident-workspace .filter-token{background:#254334;color:#d1ebdc}
+.incident-workspace .incident-results-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:start}
+.incident-workspace .incident-results-layout.filters-visible{grid-template-columns:minmax(0,1fr) 270px}
+.incident-workspace .incident-filter-aside:not([hidden]){display:block;padding:14px 16px;background:var(--soft);border:1px solid var(--border);border-radius:7px}
+.incident-workspace .incident-filter-aside[hidden]{display:none}
+.incident-filter-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.incident-filter-heading h2{font-size:16px}
+.incident-workspace .incident-filter-aside .record-filter-fields,.incident-workspace .incident-filter-aside .academic-case-filters{display:grid;grid-template-columns:1fr;gap:14px}
+.incident-filter-aside .academic-case-filters{border-top:1px solid var(--border);padding-top:16px;margin-top:16px}
+.incident-filter-aside label{font-size:13px;font-weight:600;min-width:0;display:flex;flex-direction:column;gap:6px}
+.incident-filter-aside select,.incident-filter-aside input{min-height:44px;width:100%;max-width:none;font:inherit;font-size:13px;font-weight:400;background:var(--surface);color:inherit;border:1px solid var(--border);border-radius:5px;padding:8px}
+.incident-segments{border:0;padding:0;margin:0;min-width:0}
+.incident-segments legend{font-size:13px;font-weight:600;margin-bottom:7px}
+.incident-segments>div{display:flex;border:1px solid var(--border);border-radius:5px;overflow:hidden}
+.incident-segments button{flex:1;padding:6px;border:0;border-right:1px solid var(--border);background:var(--surface);color:inherit;font-size:12px;min-height:44px}
+.incident-segments button:last-child{border:0}
+.incident-segments button[aria-pressed=true]{background:#226650;color:white;font-weight:600}
+.incident-segments button:focus-visible{outline-offset:-4px}
+.incident-custom-dates{display:grid;grid-template-columns:1fr;gap:10px}
+.incident-workspace .record-pager{padding:0 0 12px;font-size:12px}
+.incident-workspace .records-scroll{max-height:min(62vh,640px);overflow:auto;scrollbar-gutter:stable}
+.incident-workspace .records-scroll table{min-width:760px}
+.incident-workspace .records-scroll th{font-size:12px;padding:12px;color:var(--text);background:color-mix(in srgb,var(--surface,#fff) 94%,#37765d)}
+.incident-workspace .records-scroll td{font-size:13px;padding:12px;height:auto;line-height:1.35}
+.incident-workspace .records-scroll .offense-student{position:relative;gap:10px;min-width:180px;max-width:300px}
+.incident-workspace .offense-student>.photo-frame{width:38px;height:38px;border-radius:50%;flex:none;overflow:hidden}
+.incident-workspace .offense-student>div:last-child{min-width:0}
+.incident-workspace .offense-student strong{display:block;font-size:13px;line-height:1.4}
+.incident-student-meta{display:block;font-size:11px;line-height:1.4;color:var(--case-muted);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.incident-workspace .records-scroll .cell-small{font-size:11px;line-height:1.4;color:var(--case-muted);margin-top:3px}
+.incident-workspace .records-scroll time{display:block;font-size:11px;line-height:1.5;color:var(--case-muted)}
+.incident-age{display:block;font-size:13px;margin-bottom:2px}
+.incident-record-row{cursor:pointer}
+.incident-open{width:44px;height:44px}
+.incident-unread{position:absolute;left:-10px;top:0;width:7px;height:7px;border-radius:50%;background:#2858d8}
+[data-theme=dark] .incident-unread{background:#9bb8ff}
+.case-label{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:12px;font-size:12px;font-weight:600;line-height:1.4;max-width:100%;white-space:nowrap}
+.case-label svg{flex:none}
+.case-label--pending{background:#fff0b6;color:#655000}
+.case-label--completed{background:#e1eee7;color:#22523e}
+.case-label--dismissed,.case-label--minor{background:#e8eeeb;color:#3e5147}
+.case-label--major{background:#ffe6ce;color:#783800}
+.case-label--unassessed{color:var(--case-muted);padding-left:0}
+[data-theme=dark] .case-label--pending{background:#443b17;color:#ffe891}
+[data-theme=dark] .case-label--completed{background:#193d2f;color:#b8edcc}
+[data-theme=dark] .case-label--dismissed,[data-theme=dark] .case-label--minor{background:#303b35;color:#dce6df}
+[data-theme=dark] .case-label--major{background:#4b301d;color:#ffd0a1}
+@keyframes incident-filter-in{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
+@container(max-width:950px){.incident-workspace .incident-results-layout.filters-visible{grid-template-columns:minmax(0,1fr)}.incident-filter-aside{grid-row:1}.incident-workspace .incident-filter-aside .record-filter-fields,.incident-workspace .incident-filter-aside .academic-case-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:500px){.incident-toolbar{grid-template-columns:1fr auto}.incident-toolbar .scoped-search{grid-column:1/-1}.incident-toolbar>.button{justify-self:start}.incident-workspace .incident-filter-aside .record-filter-fields,.incident-workspace .incident-filter-aside .academic-case-filters{grid-template-columns:1fr}.incident-workspace .case-status-tabs{gap:0}.incident-workspace .case-status-tabs button{font-size:12px;padding:8px}}
+@media(prefers-reduced-motion:reduce){.incident-workspace .incident-filter-aside:not([hidden]){animation:none}}
+@media print{.incident-workspace .incident-filter-aside,.incident-toolbar{display:none!important}}

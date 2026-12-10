@@ -1,0 +1,38 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const express=require('express'),bcrypt=require('bcryptjs');
+const {backupDownloads}=require('./backup-downloads');
+const {errorHandler}=require('../../shared/middleware/error-handler');
+const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+test('download serves a generated archive inside the private .local directory',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'backup-download-'));
+ const dir=path.join(root,'.local');await fs.mkdir(dir);
+ const file=path.join(dir,'school-backup.tar.gz');await fs.writeFile(file,'fixture archive');
+ t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const hash=await bcrypt.hash('fixture-password',4);
+ const db={query:async sql=>({rows:sql.startsWith('SELECT')?[{password_hash:hash}]:[]})};
+ const app=express();app.use(express.json());app.use((req,res,next)=>{req.auth={user:{id:'fixture-owner'}};next();});
+ app.use('/backup',backupDownloads(db,{status:async()=>({running:false}),run:async()=>({downloadPath:file,cleanup:async()=>{}})}));app.use(errorHandler);
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(()=>new Promise(r=>server.close(r)));
+ const base='http://127.0.0.1:'+server.address().port+'/backup';
+ const job=await(await fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:'fixture-password'})})).json();
+ await new Promise(r=>setImmediate(r));
+ const response=await fetch(base+'/'+job.data.id+'/file');
+ assert.equal(response.status,200);assert.match(response.headers.get('content-disposition'),/cvsu-backup-.*\.tar\.gz/);assert.equal(await response.text(),'fixture archive');
+});
+test('download password, retry deduplication, ownership and failure state',async t=>{
+ const hash=await bcrypt.hash('fixture-password',4);let runs=0,rejectRun;
+ const db={query:async sql=>({rows:sql.startsWith('SELECT')?[{password_hash:hash}]:[]})};
+ const backups={status:async()=>({running:false}),run:()=>{runs++;return new Promise((resolve,reject)=>{rejectRun=reject;});}};
+ const app=express();app.use(express.json());app.use((req,res,next)=>{req.auth={user:{id:req.headers['x-user']||'fixture-owner'}};next();});
+ app.use('/backup',backupDownloads(db,backups));app.use(errorHandler);
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(()=>new Promise(r=>server.close(r)));
+ const base='http://127.0.0.1:'+server.address().port+'/backup';
+ const post=password=>fetch(base,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+ assert.equal((await post('wrong')).status,403);
+ const response=await post('fixture-password');assert.equal(response.status,202);const id=(await response.json()).data.id;
+ assert.equal((await (await post('fixture-password')).json()).data.id,id);assert.equal(runs,1);
+ assert.equal((await fetch(base+'/'+id,{headers:{'x-user':'different-owner'}})).status,404);
+ assert.equal((await fetch(base+'/'+id+'/file')).status,409);
+ rejectRun(new Error('Fixture failure'));await new Promise(r=>setImmediate(r));
+ const failed=await (await fetch(base+'/'+id)).json();assert.equal(failed.data.state,'failed');assert.equal(failed.data.message,'Fixture failure');
+});

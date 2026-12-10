@@ -12,7 +12,54 @@
 .offense-table .wrap-cell { max-width:300px;overflow-wrap:anywhere; }
 .offense-status { display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:550;white-space:nowrap; }
 .offense-status::before { content:'';width:6px;height:6px;border-radius:50%;background:currentColor; }
+.record-modal .case-identity { padding-bottom:20px;border-bottom:1px solid var(--border); }
+.record-modal .case-identity .photo-frame { width:80px;height:100px; }
+.record-modal .case-identity strong { font-size:18px; }
+.record-modal .case-identity { padding:0 0 24px; }
+.record-modal .case-identity .offense-student { gap:20px;align-items:center; }
+.record-modal .case-identity .photo-frame { width:88px;height:110px;border-radius:6px; }
+.record-modal .case-identity p { font-size:14px;line-height:1.5;margin:5px 0 0; }
+.case-contact-summary { padding-top:4px; }
+.case-contact-summary h3 { font-size:16px;margin:16px 0; }
+.workflow-fields label { font-size:14px;font-weight:500; }
+.workflow-fields input:not([type=checkbox]),.workflow-fields select { width:100%;max-width:none;min-height:44px;border:1px solid var(--border);border-radius:5px;padding:9px 12px;background:var(--surface);color:inherit;font:inherit; }
+.record-modal .workflow-fields { gap:20px; }
+.record-modal .workflow-actions .button { min-height:44px; }
+.record-modal .offense-details { margin-top:16px;padding-bottom:24px;border-bottom:1px solid var(--border); }
+.academic-case-filters { grid-template-columns:repeat(3,minmax(0,1fr));padding-top:16px;border-top:1px solid var(--border); }
+.report-output { margin-top:24px; }
+.report-office-header { display:flex;flex-direction:column;gap:6px;text-align:center;padding:20px 0;border-bottom:2px solid var(--border); }
+.report-office-header h2 { font-size:18px;margin:16px 0 4px; }
+.report-office-header .brand-seal { align-self:center;width:48px;height:48px;object-fit:contain; }
+.report-office-header p,.report-document-footer { font-size:12px; }
+.report-document-footer { margin-top:24px;padding-top:12px;border-top:1px solid var(--border); }
+.report-output>p { margin:8px 0;font-size:13px;overflow-wrap:anywhere; }
+.report-output h3 { font-size:16px;margin:24px 0 12px; }
+.report-metrics { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:20px 0;border-block:1px solid var(--border); }
+.report-metrics dt { color:var(--muted);font-size:12px; }.report-metrics dd { font-size:22px;margin:6px 0 0; }
+.report-output td { white-space:normal;overflow-wrap:anywhere; }
+.report-print-only { display:none; }
+@media(max-width:600px){.report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print {
+  @page { size:A4 portrait;margin:15mm; }
+  body:has(.disciplinary-report) { background:#fff!important;color:#000!important; }
+  body:has(.disciplinary-report)>:not(.disciplinary-report) { display:none!important; }
+  body:has(.disciplinary-report) * { visibility:hidden; }
+  .disciplinary-report,.disciplinary-report .report-output,.disciplinary-report .report-output * { visibility:visible; }
+  .student-dialog.app-modal.disciplinary-report { position:absolute;inset:0;display:block;width:100%;height:auto;max-height:none;margin:0;padding:0;overflow:visible;border:0;box-shadow:none;background:#fff!important;color:#000!important;animation:none; }
+  .disciplinary-report::backdrop { background:transparent; }
+  .disciplinary-report .modal-header,.disciplinary-report .modal-footer,.disciplinary-report .report-controls { display:none!important; }
+  .disciplinary-report .modal-form,.disciplinary-report .modal-body,.disciplinary-report .table-scroll { display:block;overflow:visible;max-height:none;padding:0; }
+  .disciplinary-report .report-output * { background:#fff!important;color:#000!important; }
+  .disciplinary-report .report-print-only { display:table-row; }
+  .disciplinary-report table { width:100%;min-width:0;font-size:10px;table-layout:fixed; }
+  .disciplinary-report th,.disciplinary-report td { padding:6px;border-bottom:1px solid #aaa; }
+  .disciplinary-report tr { break-inside:avoid; }.disciplinary-report thead { display:table-header-group; }
+  .disciplinary-report h3 { break-after:avoid; }
+  .disciplinary-report .report-office-header,.disciplinary-report .report-metrics>div { break-inside:avoid; }
+}
 .offense-status.active { color:#8a5600; }.offense-status.cleared { color:#246950; }
+.offense-status.dismissed { color:var(--muted); }
 .offense-pagination { display:flex;align-items:center;flex-wrap:wrap;gap:16px;justify-content:space-between;padding:20px 0;font-size:12px;color:var(--muted); }
 .offense-pagination>div,.offense-pagination label { display:flex;align-items:center;gap:8px; }
 .offense-pagination select { width:70px; }
@@ -53,3 +100,22 @@
 .offense-details .full-row { grid-column:1/-1; }.offense-details dt { font-size:12px;color:var(--muted);margin-bottom:6px; }.offense-details dd { margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5; }
 [data-theme=dark] .offense-status.active { color:#e4bd72; }[data-theme=dark] .offense-status.cleared { color:#83caa9; }
 @media(max-width:700px){.offense-filters{grid-template-columns:1fr 1fr}.offense-filters .filter-search{grid-column:1/-1}.offense-pagination{gap:12px}.offense-details{grid-template-columns:1fr}}
+.workflow-fields { border:0;border-top:1px solid var(--border);padding:20px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.workflow-fields legend { font-weight:600;padding:0 8px 0 0; }
+.workflow-fields label { display:flex;flex-direction:column;gap:6px;min-width:0; }
+.workflow-fields .full-row { grid-column:1/-1; }
+.workflow-actions { display:flex;flex-wrap:wrap;gap:10px; }
+.workflow-history { padding-left:20px; }
+.workflow-history li { padding:10px 0;border-bottom:1px solid var(--border); }
+.workflow-history span { display:block;font-size:13px;color:var(--muted); }
+.workflow-decision-heading { display:flex;align-items:center;gap:8px;margin:16px 0; }
+.workflow-decision-heading h3 { margin:0; }
+.workflow-decision-heading .icon-button { width:36px;height:36px;flex:none;color:var(--muted); }
+.workflow-entry-notice { padding:12px 16px;margin:0 0 16px;border-left:3px solid var(--accent);background:var(--soft);color:var(--text);font-size:13px;line-height:1.6;overflow-wrap:anywhere; }
+.case-background { margin:20px 0;border-top:1px solid var(--border);padding-top:16px; }
+.case-background>summary { cursor:pointer;font-weight:600;padding:8px 0; }
+.case-background>summary:focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
+.workflow-fields .workflow-visit { flex-direction:row;align-items:center;gap:10px; }
+.workflow-visit input { width:18px;height:18px;flex:none; }
+.workflow-fields textarea { width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:inherit;font:inherit;resize:vertical; }
+@media(max-width:640px){.workflow-fields{grid-template-columns:minmax(0,1fr);}}

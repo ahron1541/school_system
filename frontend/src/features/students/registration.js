@@ -11,6 +11,7 @@ export function registrationFields(values) {
   return [
     ...personalFields.map(item => ['profile.' + item[0], ...item.slice(1)]),
     ['studentNo', 'Student ID', 50], ['course', 'Course / program', 120], ['year', 'Year level', 30], ['section', 'Section', 40],
+    ['major','Major',120], ['classification','Classification',20],
     ...contactFields.map(item => ['profile.' + item[0], ...item.slice(1)]),
     ...levels.flatMap(([level, label]) => schoolFields.map(([key, name, ...rest]) => [`profile.education.${level}.${key}`, `${label}: ${name}`, ...rest])),
     ...relatives.flatMap(([relative, label]) => familyFields.map(([key, name, ...rest]) => [`profile.family.${relative}.${key}`, `${label}: ${name}`, ...rest])),

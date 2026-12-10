@@ -16,6 +16,8 @@ function errorHandler(error, req, res, next) {
     console.error('[ERROR] Unexpected request failure.');
     failure = new ApiError(500, 'INTERNAL_ERROR', 'An unexpected server error occurred.');
   }
+  res.locals.failureCode = failure.code;
+  res.locals.databaseCode = error.databaseCode;
   res.status(failure.status).json({ success: false, message: failure.message, error: { code: failure.code, ...(failure.fields ? { fields: failure.fields } : {}) } });
 }
 

@@ -25,8 +25,9 @@ export default function LoginPage({ auth, theme, toggleTheme }) {
         {(error || auth.error) && <div className="notice notice-error" role="alert">{error || auth.error}</div>}
         <label>Username<input autoComplete="username" autoFocus required maxLength={50} value={username} onChange={(event) => setUsername(event.target.value)} /></label>
         <label>Password<span className="password-field"><input type={visible ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /><button type="button" className="icon-button" aria-label={visible ? 'Hide password' : 'Show password'} title={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button></span></label>
-        <label className="remember-label"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />Keep me signed in for 7 days</label>
+        <label className="remember-label"><input type="checkbox" checked={remember} aria-describedby="remember-help" onChange={(event) => setRemember(event.target.checked)} />Keep me signed in for 7 days</label>
+        <p id="remember-help" className="login-help">Use only on your own trusted computer. Leave unchecked on shared school computers.</p>
         <BusyButton className="button primary login-submit" busy={busy} busyLabel="Signing in..." icon={ArrowRight}>Sign in</BusyButton>
-      </form><p className="login-help">Need access? Contact your system administrator.</p>
+      </form><p className="login-help">Need access or forgot your password? Contact your system administrator.</p>
     </main><footer className="login-footer">Cavite State University - Imus Campus</footer></div>;
 }

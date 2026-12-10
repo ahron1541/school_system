@@ -2,6 +2,8 @@
 :root { font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #24282e; background: #fff; font-size: 14px; font-synthesis: none; --accent: #246950; --muted: #71767d; --border: #e7e9ec; --soft: #f6f7f8; }
 * { box-sizing: border-box; letter-spacing: 0; }
 body { margin: 0; }
+/* Navigation and the skip link focus this landmark, not an interactive control. */
+#main-content:focus { outline: none; }
 button, input, select { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button, select { cursor: pointer; }

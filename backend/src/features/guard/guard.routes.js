@@ -7,6 +7,7 @@ function guardRoutes(db, config, devices, auth) {
   const service = createGuardService(db, config, devices);
   const connections=new Map();
   router.use(auth.requireAuth, auth.allow('ADMIN', 'GUARD'));
+  router.get('/students/:id/cases',async(req,res)=>res.json({success:true,data:await service.studentCases(req.params.id)}));
   router.get('/stream',async(req,res)=> {
     const userId=req.auth.user.id,count=connections.get(userId)||0;
     if(count>=4) throw new ApiError(429,'TOO_MANY_DISPLAYS','Close an unused gate display before opening another.');

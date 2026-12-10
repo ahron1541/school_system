@@ -1,6 +1,7 @@
 .topbar-actions{display:flex;align-items:center;gap:12px;flex:none}
 .case-bell{position:relative}.case-bell-count{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ae3036;color:#fff;font-size:10px;line-height:18px;text-align:center}
-.case-nav-count{display:inline-block;min-width:20px;margin-left:8px;padding:1px 5px;background:var(--surface,#fff);border:1px solid var(--border);border-radius:4px;font-size:11px;text-align:center}
+.case-nav-count{display:inline-block;min-width:22px;margin-left:8px;padding:2px 6px;background:#b42332;color:#fff;border:1px solid #b42332;border-radius:4px;font-size:12px;line-height:1.4;text-align:center}
+[data-theme=dark] .case-nav-count{background:#ffabb3;color:#491019;border-color:#ffabb3}
 .case-inbox-count{margin-bottom:16px;color:var(--muted)}
 .case-inbox>button{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;padding:16px 32px 16px 0;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;overflow-wrap:anywhere}
 .case-inbox>button:hover{background:var(--soft)}.case-inbox>button>svg{position:absolute;right:4px;top:20px}.case-inbox span,.case-inbox time{font-size:12px;color:var(--muted)}

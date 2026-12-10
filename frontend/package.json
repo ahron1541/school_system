@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:workspace": "node --test scripts/api-session.test.mjs && node scripts/verify-workspace.mjs",
     "branding:build": "node scripts/build-branding.mjs",
     "test:offenses": "node scripts/verify-offenses.mjs",
     "test:gate": "node scripts/verify-gate.mjs",
@@ -18,13 +19,18 @@
     "test:modals": "node scripts/verify-modals.mjs"
   },
   "dependencies": {
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.46.0",
+    "papaparse": "^5.7.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.1.0",
     "@playwright/test": "^1.63.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "vite": "^8.3.0"
+    "pdfjs-dist": "^6.5.438",
+    "vite": "^8.3.3"
   }
 }

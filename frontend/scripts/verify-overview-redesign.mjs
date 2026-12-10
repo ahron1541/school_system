@@ -1,0 +1,113 @@
+import {chromium,expect} from '@playwright/test';
+import {createServer} from 'vite';
+import {mkdir,readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+
+const before=process.argv.includes('--before');
+const server=await createServer({server:{host:'127.0.0.1',port:0,open:false}});
+await server.listen();
+const output=new URL('../../output/overview-redesign/',import.meta.url);
+await mkdir(output,{recursive:true});
+let browser;
+try{
+  browser=await chromium.launch({channel:'msedge',headless:true});
+  const page=await browser.newPage({viewport:{width:1600,height:1000},reducedMotion:'reduce'});
+  const errors=[],requests=[];let empty=false,fail=false,delay=0;
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>localStorage.setItem('sidebar-collapsed','true'));
+  await page.route('**/api/**',async route=>{
+    const url=new URL(route.request().url()),p=url.pathname,q=url.searchParams;
+    requests.push(p+url.search);let data;
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+    if(fail&&p==='/api/entry-logs/summary')return route.fulfill({status:503,json:{success:false,message:'Summary unavailable'}});
+    if(p==='/api/auth/me')data={user:{id:'admin-fixture',role:'ADMIN',fullName:'School Administrator'},csrfToken:'fixture'};
+    else if(p==='/api/system/status')data={api:{state:'connected'},database:{state:'connected'},device:{state:'offline',deviceId:'gate-01',lastSeenAt:'2026-11-05T08:30:00Z'}};
+    else if(p==='/api/entry-logs/history')data={items:[],total:0,page:1,limit:25};
+    else if(p==='/api/entry-logs/summary')data={entries:empty?0:412,uniqueStudents:empty?0:380,historicalExits:0,alerts:empty?0:4,bins:empty?[0,0,0,0,0,0]:[0,20,180,132,80,0]};
+    else if(p==='/api/students/directory')data={items:[],total:empty?0:q.get('rfid')==='registered'?3920:5016,page:1,pages:1,pageSize:10,options:{}};
+    else if(p==='/api/semesters/summary')data=empty?{semester:null,unvalidated:null}:{semester:{id:'semester',name:'First semester / 2026-2027'},unvalidated:8};
+    else if(p==='/api/violations/summary')data=q.has('period')?{overview:{pending:empty?0:5,reports:empty?0:4,students:empty?0:3,range:{from:'2026-11-01',to:'2026-11-30'},types:empty?[]:[{label:'Fabrication of Document',count:2},{label:'Improper Uniform',count:1},{label:'Wearing of Slippers',count:1}],programs:empty?[]:[{label:'Bachelor of Science in Business Management',count:1},{label:'Bachelor of Science in Information Technology',count:1},{label:'Bachelor of Science in Office Administration',count:1}]}}:{pending:5,unread:0,reports:[]};
+    else if(p==='/api/violations/action-notifications')data={total:0,records:[]};
+    else throw Error('Unexpected API '+p);
+    if(data?.overview&&q.get('period')==='week'){
+      const start=new Date((q.get('anchor')||'2026-11-10')+'T00:00:00Z');
+      start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+6)%7));
+      const end=new Date(start);end.setUTCDate(end.getUTCDate()+6);
+      data.overview.range={from:start.toISOString().slice(0,10),to:end.toISOString().slice(0,10)};
+    }
+    await route.fulfill({json:{success:true,data}});
+  });
+  const shot=async name=>{
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Overflow: '+name);
+    await page.screenshot({path:fileURLToPath(new URL(name+'.png',output)),fullPage:true});
+  };
+  const start=performance.now();
+  await page.goto(server.resolvedUrls.local[0]+'#overview');
+  if(before){await expect(page.getByRole('heading',{name:'Administrative summary'})).toBeVisible();await shot('before-desktop');}
+  else{
+    await expect(page.getByRole('heading',{name:'RFID coverage'})).toBeVisible();
+    await expect(page.locator('.overview-coverage')).toContainText('78%');
+    console.log('Mocked initial Overview ready: '+Math.round(performance.now()-start)+' ms');
+    await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    await expect(page.locator('.overview-metrics')).toContainText('412');
+    await expect(page.locator('.overview-metrics article')).toHaveCount(3);
+    await expect(page.getByRole('heading',{name:'Historical exits',exact:true})).toHaveCount(0);
+    await expect(page.locator('.overview-alerts')).toContainText('5 pending cases');
+    await expect(page.locator('.overview-alerts')).toContainText('8 students with unvalidated IDs');
+    await expect(page.locator('.overview-health')).toContainText('Offline');
+    await expect(page.locator('.overview-entry-chart')).toContainText('4 AM');
+    await shot('after-desktop');
+    await page.getByRole('button',{name:'Export summary',exact:true}).click();
+    const pdfDownload=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download PDF',exact:true}).click();
+    const pdf=await pdfDownload;await pdf.saveAs(fileURLToPath(new URL('overview-report.pdf',output)));
+    assert.equal((await readFile(await pdf.path())).subarray(0,4).toString(),'%PDF');
+    await page.getByRole('radio',{name:/CSV data/}).check();
+    const downloadPromise=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download CSV',exact:true}).click();
+    const download=await downloadPromise,csv=await readFile(await download.path(),'utf8');
+    await page.getByRole('dialog',{name:'Export report',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+    assert.match(csv,/3920/);assert.match(csv,/412/);assert.match(csv,/Asia\/Manila/);
+    assert.match(csv,/Historical exits/);
+    await page.getByRole('button',{name:'Week',exact:true}).click();
+    await expect.poll(()=>requests.some(q=>q.includes('/violations/summary?period=week'))).toBe(true);
+    await page.getByLabel('Activity date', {exact:true}).fill('2026-11-05');
+    await expect.poll(()=>requests.some(q=>q==='/api/entry-logs/summary?date=2026-11-05')).toBe(true);
+    delay=300;
+    await page.getByRole('button',{name:'Refresh overview',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Refresh overview',exact:true})).toBeDisabled();
+    await expect(page.getByRole('button',{name:'Refresh overview',exact:true})).toBeEnabled();delay=0;
+    await expect(page.getByLabel('Activity date',{exact:true})).toHaveValue('2026-11-05');
+    await expect(page.getByRole('button',{name:'Week',exact:true})).toHaveAttribute('aria-pressed','true');
+    await page.setViewportSize({width:1280,height:800});await shot('after-laptop');
+    await page.getByRole('button',{name:'Expand sidebar',exact:true}).click();
+    await shot('after-laptop-expanded');
+    await page.getByRole('button',{name:'Collapse sidebar',exact:true}).click();
+    await page.setViewportSize({width:768,height:1024});await shot('after-tablet');
+    await page.setViewportSize({width:390,height:844});await shot('after-mobile');
+    await page.getByLabel('Counted report definition').focus();await page.keyboard.press('Enter');
+    await expect(page.locator('.overview-definition')).toHaveAttribute('open','');
+    await shot('after-mobile-definition');await page.keyboard.press('Enter');
+    await page.evaluate(()=>document.documentElement.dataset.theme='dark');await shot('after-mobile-dark');
+    await page.setViewportSize({width:1600,height:1000});await shot('after-desktop-dark');
+    await page.evaluate(()=>document.documentElement.dataset.theme='light');
+    empty=true;await page.getByRole('button',{name:'Refresh overview',exact:true}).click();
+    await expect(page.locator('.overview-coverage')).toContainText('No students yet');
+    await expect(page.locator('.overview-entry-chart')).toContainText('No entry scans recorded');await shot('after-empty');
+    fail=true;await page.getByRole('button',{name:'Refresh overview',exact:true}).click();
+    await expect(page.getByRole('alert')).toContainText('Entry totals');
+    await expect(page.getByRole('button',{name:'Export summary',exact:true})).toBeDisabled();
+    await expect(page.getByRole('heading',{name:'RFID coverage'})).toBeVisible();
+    fail=false;await page.getByRole('button',{name:'Refresh overview',exact:true}).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    fail=true;await page.reload();
+    await expect(page.getByRole('alert')).toContainText('Entry totals');
+    await expect(page.locator('.overview-metrics').first()).toContainText('Unavailable');
+    await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+    assert.ok(requests.filter(q=>q.startsWith('/api/students/')).every(q=>q.includes('/directory?')&&q.includes('pageSize=10')));
+    assert.deepEqual(errors,[]);
+    console.log('PASS: real App shell, complete-data totals, CSV, week/month, date and refresh preservation, no overlapping manual refresh, responsive light/dark layouts, empty/error/retry. Mocked data only.');
+  }
+}finally{await browser?.close();await server.close();}
